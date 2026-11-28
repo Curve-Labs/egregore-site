@@ -1,0 +1,40 @@
+/* @curve-labs/design-system v0.6.0 — Sovereign palette pair (ledger / bedrock) */
+:root {
+  --serif: "Fraunces", Georgia, serif;
+  --sans: "Hanken Grotesk", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --maxw: 1080px;
+  --ease: cubic-bezier(.22,.61,.36,1);
+}
+
+[data-theme="ledger"] {
+  --paper:#e9eaee; --paper-2:#dfe1e7; --card:#f6f7f9; --ink:#161b22;
+  --ink-soft:#4a525d; --ink-faint:#646e7a; --line:#ccd1d9; --line-soft:#dde1e7;
+  --gold:#7f6210; --gold-bright:#8d6a12; --steel:#355d88; --steel-bright:#4f80b3;
+  --verd:#1d7a6b; --verd-bright:#2f9f8c; --clay:#a4503c; --clay-bright:#c1664e;
+  --t1:#1d7a6b; --t1-bg:#dcefe9; --t2:#355d88; --t2-bg:#dde7f1;
+  --t3:#6a7480; --t3-bg:#e4e7ec; --t4:#9a7518; --t4-bg:#f1e8cf;
+  --t5:#a4503c; --t5-bg:#f1dcd4; --ok:#177668; --ok-bg:#dcefe9;
+  --note:#355d88; --note-bg:#dde7f1; --warn:#7f6210; --warn-bg:#f1e8cf;
+  --critical:#9e4a37; --critical-bg:#f1dcd4; --neutral:#5f6874; --neutral-bg:#e4e8ed;
+  --series-1:#355d88; --series-2:#9a7518; --series-3:#1d7a6b; --series-4:#a4503c;
+  --series-5:#6a7480; --chart-grid:#dde1e7; --chart-axis:#646e7a; --grain:.04;
+  --rule:#c2c8d1; --mesh-node:#aeb6c1;
+  --shadow:0 1px 2px rgba(20,26,34,.06),0 14px 36px -20px rgba(20,26,34,.34);
+}
+
+[data-theme="bedrock"] {
+  --paper:#11151b; --paper-2:#171c24; --card:#1b212b; --ink:#e8ebf0;
+  --ink-soft:#a9b2bd; --ink-faint:#717b87; --line:#2b333e; --line-soft:#212833;
+  --gold:#d3a946; --gold-bright:#e6c473; --steel:#5d8ec2; --steel-bright:#7eacda;
+  --verd:#3fae9c; --verd-bright:#60ccba; --clay:#d17e6b; --clay-bright:#e29684;
+  --t1:#3fae9c; --t1-bg:#15281f; --t2:#5d8ec2; --t2-bg:#16222f;
+  --t3:#8b96a2; --t3-bg:#1d242d; --t4:#d3a946; --t4-bg:#2a2413;
+  --t5:#d17e6b; --t5-bg:#2c1c18; --ok:#3fae9c; --ok-bg:#15281f;
+  --note:#6091c5; --note-bg:#16222f; --warn:#d3a946; --warn-bg:#2a2413;
+  --critical:#d17e6b; --critical-bg:#2c1c18; --neutral:#8b96a2; --neutral-bg:#1d242d;
+  --series-1:#5d8ec2; --series-2:#d3a946; --series-3:#3fae9c; --series-4:#d17e6b;
+  --series-5:#8b96a2; --chart-grid:#2b333e; --chart-axis:#717b87; --grain:.06;
+  --rule:#2b333e; --mesh-node:#39424e;
+  --shadow:0 1px 2px rgba(0,0,0,.45),0 20px 44px -22px rgba(0,0,0,.72);
+}

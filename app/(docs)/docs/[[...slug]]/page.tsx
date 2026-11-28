@@ -36,8 +36,28 @@ export async function generateMetadata(props: { params: Promise<{ slug?: string[
   const page = source.getPage(params.slug);
   if (!page) notFound();
 
+  const canonical = `https://egregore.xyz${page.url}`;
+  const description =
+    page.data.description ||
+    "Documentation for Egregore — persistent shared memory for Claude Code, Codex, and Pi.";
+
   return {
     title: page.data.title,
-    description: page.data.description,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      type: "article",
+      url: canonical,
+      siteName: "Egregore",
+      title: `${page.data.title} — Egregore Docs`,
+      description,
+      images: [{ url: "/og-image.png", width: 1200, height: 630, alt: page.data.title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${page.data.title} — Egregore Docs`,
+      description,
+      images: ["/og-image.png"],
+    },
   };
 }

@@ -114,18 +114,20 @@ function SectionDivider({ style }: { style?: React.CSSProperties }) {
 const labPosts = [
   {
     label: "From the lab",
-    title: "Context gardening",
-    body: "Most teams treat knowledge like a warehouse. Store it, label it, forget where you put it. Context gardening is different: it treats organizational knowledge as something alive that grows, connects, and compounds when you tend to it.",
-    href: "/blog/teams-forgot-how-to-remember",
+    title: "Context Gardening",
+    body: "Understanding gathers in the margins of doing. Context gardening replaces top-down control with a five-movement metabolism of organic capture, accumulation, distillation, and sense-making.",
+    href: "/research/context-gardening",
     img: "/context-gardening.png",
+    imgAlt: "Context Gardening illustration",
     imgWidth: 234,
   },
   {
     label: "From the lab",
-    title: "Towards shared minds",
-    body: "What happens when a team's AI doesn't just assist individuals, but develops a shared understanding across everyone? Towards shared minds explores the architecture of collective cognition and why it changes how organizations think.",
+    title: "Towards Shared Minds",
+    body: "What changes when a multitude tends the same ground? Exploring how differing vantage points, vocabularies, and disagreements compound into collective cognition.",
     href: "/research/towards-shared-minds",
     img: "/shared-minds.png",
+    imgAlt: "Towards Shared Minds illustration",
     imgWidth: 260,
   },
 ];
@@ -144,7 +146,7 @@ function LabCarousel() {
         <p>{post.body}</p>
         <div className="lab-carousel-actions">
           <Link href={post.href} className="btn-history">
-            Read the full article
+            Read essay
           </Link>
           {labPosts.length > 1 && (
             <button
@@ -153,13 +155,16 @@ function LabCarousel() {
               onClick={() => setIdx((idx + 1) % labPosts.length)}
               aria-label="Show next article"
             >
-              Next post →
+              Next essay →
             </button>
           )}
+          <Link href="/research" className="btn-history">
+            All research →
+          </Link>
         </div>
       </div>
       <div className="egregoric-img">
-        <img src={post.img} alt="" style={post.imgWidth ? { width: post.imgWidth } : undefined} />
+        <img src={post.img} alt={post.imgAlt} style={post.imgWidth ? { width: post.imgWidth } : undefined} />
       </div>
     </section>
   );
@@ -375,10 +380,12 @@ export default function HomePage() {
 
         <div className="hero-container">
           <div className="hero-content">
-            <h1>
-              <AnimatedLine text="Towards" startIndex={0} />
-              <br />
-              <AnimatedLine text="shared minds" startIndex={7} />
+            <h1 aria-label="Towards shared minds">
+              <span aria-hidden="true">
+                <AnimatedLine text="Towards" startIndex={0} />
+                <br />
+                <AnimatedLine text="shared minds" startIndex={7} />
+              </span>
             </h1>
             <p className="hero-sub">
               AI-native collaboration is here. Turn the traces of your
@@ -389,7 +396,7 @@ export default function HomePage() {
           <div className="hero-cta-area">
             <BlurredCta />
             <p className="hero-doc-link">
-              See <a href="/docs">documentation</a>
+              See <Link href="/docs">documentation</Link> &middot; <Link href="/research">research</Link>
             </p>
           </div>
         </div>
@@ -499,7 +506,7 @@ export default function HomePage() {
                 </span>
                 <br />
                 <span className="output">
-                  &nbsp;&nbsp;<span className="highlight">&#10003;</span> Knowledge graph linked
+                  &nbsp;&nbsp;<span className="highlight">&#10003;</span> Memory relationships linked
                 </span>
               </span>
               <br />
@@ -532,7 +539,7 @@ export default function HomePage() {
               </h2>
               <p>
                 A handoff doesn&apos;t just communicate the state of the work
-                it carries the context graph that generated it. Decisions,
+                it carries the living context that generated it. Decisions,
                 trade-offs, open threads, and the reasoning behind them.
               </p>
             </div>
