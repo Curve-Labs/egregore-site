@@ -1,11 +1,18 @@
 import { RootProvider } from "fumadocs-ui/provider/next";
 import Script from "next/script";
-import { Inter, IBM_Plex_Mono } from "next/font/google";
+import { Fraunces, Hanken_Grotesk, IBM_Plex_Mono } from "next/font/google";
 import type { Metadata } from "next";
 import "./docs.css";
 
-const inter = Inter({
+const fraunces = Fraunces({
   subsets: ["latin"],
+  weight: ["300", "400", "500", "600"],
+  variable: "--font-serif",
+});
+
+const hanken = Hanken_Grotesk({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
   variable: "--font-sans",
 });
 
@@ -16,12 +23,13 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://egregore.xyz"),
   title: {
     default: "Egregore Docs",
     template: "%s | Egregore",
   },
   description:
-    "Documentation for Egregore — an agentic operating system for organizations.",
+    "Documentation for Egregore — persistent, Git-backed shared memory and context gardening for Claude Code, Codex, and Pi.",
   icons: {
     icon: [
       { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
@@ -39,7 +47,7 @@ export default function DocsRootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${ibmPlexMono.variable}`}
+      className={`${fraunces.variable} ${hanken.variable} ${ibmPlexMono.variable}`}
       suppressHydrationWarning
     >
       <body className="flex flex-col min-h-screen">

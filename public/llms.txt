@@ -1,0 +1,33 @@
+# Egregore
+
+> Persistent, Git-backed shared memory and context gardening for Claude Code, Codex, and Pi.
+
+Egregore is an open-source environment shaped around the physics of context gardening. Memory stays durable, versioned, and human-readable in Markdown and Git, while lightweight coordination workflows (/handoff, /reflect, /ask, /save, /activity, /deep-reflect) turn daily human-AI work into compounding memory for individuals and teams.
+
+## Quick Start
+
+- Install: `npx create-egregore@latest`
+- Works with: Claude Code, Codex, Pi
+- Open-source repository: https://github.com/egregore-labs/egregore
+
+## Research (From the Lab)
+
+- [Research Index](https://egregore.xyz/research): Self-contained, connected essays from Egregore Lab.
+- [Context Gardening](https://egregore.xyz/research/context-gardening): Five-movement practice of organic capture, accumulation, distillation, sense-making, and looping; cognitive entropy and permaculture tending.
+- [Towards Shared Minds](https://egregore.xyz/research/towards-shared-minds): How shared memory and terminal-native coordination turn single-player AI into collective cognition.
+
+## Documentation
+
+- [Documentation Home](https://egregore.xyz/docs)
+- [Installation Guide](https://egregore.xyz/docs/guides/installation)
+- [Configuration](https://egregore.xyz/docs/guides/configuration)
+- [Commands Reference](https://egregore.xyz/docs/commands)
+- [Memory Architecture](https://egregore.xyz/docs/concepts/memory)
+- [Handoffs](https://egregore.xyz/docs/concepts/handoffs)
+- [Git Workflow](https://egregore.xyz/docs/concepts/git-workflow)
+- [Pricing](https://egregore.xyz/pricing)
+
+## Full Context
+
+- [Full Essay Text (llms-full.txt)](https://egregore.xyz/llms-full.txt)
+- [RSS Feed](https://egregore.xyz/rss.xml)

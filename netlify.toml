@@ -5,25 +5,19 @@
 [build.environment]
   NODE_VERSION = "22"
 
-[[edge_functions]]
-  function = "og"
-  path = "/"
+# Static Next.js export owns <title>, canonical, Open Graph, Twitter, and JSON-LD
+# metadata per route. Permanent redirect preserves the legacy Context Gardening URL.
+[[redirects]]
+  from = "/blog/teams-forgot-how-to-remember"
+  to = "/research/context-gardening"
+  status = 301
+  force = true
 
-[[edge_functions]]
-  function = "og"
-  path = "/research"
-
-[[edge_functions]]
-  function = "og"
-  path = "/research/*"
-
-[[edge_functions]]
-  function = "og"
-  path = "/docs"
-
-[[edge_functions]]
-  function = "og"
-  path = "/docs/*"
+[[redirects]]
+  from = "/blog/teams-forgot-how-to-remember/"
+  to = "/research/context-gardening"
+  status = 301
+  force = true
 
 [[headers]]
   for = "/llms.txt"

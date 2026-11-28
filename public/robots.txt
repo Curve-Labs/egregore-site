@@ -1,4 +1,18 @@
 User-agent: *
 Allow: /
+Disallow: /setup
+Disallow: /callback
+Disallow: /join
+Disallow: /login
+Disallow: /connect
+Disallow: /mcp
+Disallow: /desk
+Disallow: /edit
+Disallow: /adoption/
+Disallow: /drafts/
+Disallow: /emissary/account
+Disallow: /emissary/verify
+Disallow: /emissary/metrics
+Disallow: /api/
 
 Sitemap: https://egregore.xyz/sitemap.xml
