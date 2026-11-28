@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import { ThemeScript } from "@/components/sovereign/ThemeScript";
 import "../sovereign.css";
+import "@/components/sovereign/header.css";
 import "@/components/research/research.css";
 
 export const metadata: Metadata = {

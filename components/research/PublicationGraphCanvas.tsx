@@ -8,7 +8,7 @@ export function PublicationGraphCanvas() {
   const router = useRouter();
   const [hovered, setHovered] = useState<string | null>(null);
 
-  const W = 760;
+  const W = 680;
   const H = 220;
 
   // Deduplicated undirected edges
@@ -88,13 +88,13 @@ export function PublicationGraphCanvas() {
               />
               <text
                 x={cx}
-                y={cy + 25}
+                y={cy + 27}
                 textAnchor="middle"
                 fill={isHov || isPub ? "var(--ink)" : "var(--ink-soft)"}
                 style={{
                   fontFamily: "var(--mono)",
-                  fontSize: "11px",
-                  letterSpacing: "0.02em",
+                  fontSize: "13.5px",
+                  letterSpacing: "0.015em",
                 }}
               >
                 {pub.title}
@@ -102,13 +102,13 @@ export function PublicationGraphCanvas() {
               {!isPub && (
                 <text
                   x={cx}
-                  y={cy + 39}
+                  y={cy + 43}
                   textAnchor="middle"
                   fill="var(--ink-faint)"
                   style={{
                     fontFamily: "var(--mono)",
-                    fontSize: "9.5px",
-                    letterSpacing: "0.06em",
+                    fontSize: "11px",
+                    letterSpacing: "0.05em",
                   }}
                 >
                   forthcoming

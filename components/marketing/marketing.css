@@ -26,91 +26,6 @@ body.eg-marketing-body {
   color: var(--ink);
 }
 
-/* ── Sticky Sovereign Header ── */
-.mkt-header {
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  background: color-mix(in srgb, var(--paper) 86%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.mkt-header-inner {
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: 0.9rem 1.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.25rem;
-}
-
-.mkt-brand {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-}
-
-.mkt-brand img {
-  height: 26px;
-  width: auto;
-  display: block;
-}
-
-.mkt-logo-dark { display: none !important; }
-[data-theme="bedrock"] .mkt-logo-light { display: none !important; }
-[data-theme="bedrock"] .mkt-logo-dark { display: block !important; }
-
-.mkt-nav {
-  display: flex;
-  align-items: center;
-  gap: 1.35rem;
-}
-
-.mkt-nav a {
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.03em;
-  color: var(--ink-soft);
-  text-decoration: none;
-  transition: color 0.2s var(--ease);
-}
-
-.mkt-nav a:hover,
-.mkt-nav a.is-active {
-  color: var(--ink);
-}
-
-.eg-theme-btn {
-  appearance: none;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--ink-soft);
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  padding: 0.28rem 0.72rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.42rem;
-  cursor: pointer;
-  transition: border-color 0.2s var(--ease), color 0.2s var(--ease), background 0.2s var(--ease);
-}
-
-.eg-theme-btn:hover {
-  border-color: var(--t1);
-  color: var(--ink);
-  background: var(--card);
-}
-
-.eg-theme-btn:focus-visible {
-  outline: 2px solid var(--t2);
-  outline-offset: 2px;
-}
-
 /* ── Woodcut Engraving Plate Engine (true-alpha CSS mask -> live Sovereign var(--token)) ── */
 .eg-plate {
   display: block;
@@ -947,20 +862,6 @@ body.eg-marketing-body {
 }
 
 @media (max-width: 640px) {
-  .mkt-header-inner { padding: 0.72rem 1rem; gap: 0.65rem; }
-  .mkt-brand img { height: 21px; }
-  .mkt-nav { gap: 0.72rem; }
-  .mkt-nav a { font-size: 11px; }
-  .mkt-nav .mkt-nav-hide-sm { display: none; }
-  .eg-theme-btn {
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-  .eg-theme-label { display: none; }
-
   .mkt-hero { min-height: 540px; }
   .mkt-hero-inner { padding: 3.75rem 1.15rem 7.5rem; }
   .mkt-hero-crags {
