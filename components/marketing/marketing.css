@@ -127,7 +127,7 @@ body.eg-marketing-body {
   position: relative;
   overflow: hidden;
   border-bottom: 1px solid var(--line-soft);
-  min-height: clamp(560px, 76vh, 720px);
+  min-height: clamp(620px, 84vh, 820px);
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
@@ -135,26 +135,28 @@ body.eg-marketing-body {
 
 .mkt-hero-crags {
   position: absolute;
-  inset: 0;
+  top: clamp(165px, 24vh, 225px);
+  left: 0;
+  right: 0;
+  bottom: 0;
   width: 100%;
-  height: 100%;
   background-color: var(--ink-faint);
-  opacity: 0.4;
+  opacity: 0.44;
   -webkit-mask-image: url("/plates/hero-crags.png");
   mask-image: url("/plates/hero-crags.png");
-  -webkit-mask-size: cover;
-  mask-size: cover;
+  -webkit-mask-size: max(100%, 960px) auto;
+  mask-size: max(100%, 960px) auto;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
-  -webkit-mask-position: center bottom;
-  mask-position: center bottom;
+  -webkit-mask-position: center top;
+  mask-position: center top;
   pointer-events: none;
   z-index: 1;
 }
 
 [data-theme="bedrock"] .mkt-hero-crags {
   background-color: var(--ink-soft);
-  opacity: 0.3;
+  opacity: 0.34;
 }
 
 .mkt-hero-veil {
@@ -163,9 +165,10 @@ body.eg-marketing-body {
   background: linear-gradient(
     to bottom,
     var(--paper) 0%,
-    color-mix(in srgb, var(--paper) 88%, transparent) 38%,
-    transparent 74%,
-    color-mix(in srgb, var(--paper) 82%, transparent) 100%
+    color-mix(in srgb, var(--paper) 82%, transparent) 24%,
+    transparent 42%,
+    transparent 82%,
+    var(--paper) 100%
   );
   pointer-events: none;
   z-index: 1;
