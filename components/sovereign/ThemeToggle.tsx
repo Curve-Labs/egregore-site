@@ -48,7 +48,7 @@ export function ThemeToggle() {
       aria-label={`Theme mode: ${mode}. Click to switch.`}
     >
       <span aria-hidden="true">{ICONS[mode]}</span>
-      <span>{mode}</span>
+      <span className="eg-theme-label">{mode}</span>
     </button>
   );
 }

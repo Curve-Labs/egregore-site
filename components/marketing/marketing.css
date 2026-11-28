@@ -5,6 +5,7 @@ html {
   background: var(--paper);
   color: var(--ink);
   scroll-behavior: smooth;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -16,6 +17,7 @@ body.eg-marketing-body {
   font-size: 16px;
   line-height: 1.65;
   min-height: 100vh;
+  overflow-x: clip;
   transition: background 0.35s var(--ease), color 0.35s var(--ease);
 }
 
@@ -770,11 +772,19 @@ body.eg-marketing-body {
 .mkt-circle-stage {
   position: relative;
   width: min(600px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0.25rem auto 0.5rem;
+}
+
+.mkt-circle-visual {
+  position: relative;
+  width: 100%;
   aspect-ratio: 800 / 496;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0.25rem auto 0.5rem;
 }
 
 .mkt-circle-aura {
@@ -793,7 +803,8 @@ body.eg-marketing-body {
   pointer-events: none;
 }
 
-/* Smooth rotating wizards video — pure-CSS Sovereign token tinting in both light & dark */
+/* Smooth rotating wizards video — pure-CSS Sovereign token tinting in both light & dark.
+   Clip + radial edge feather eliminates iOS Safari's 1px H.264 chroma frame artifact. */
 .mkt-circle-video-wrap {
   position: absolute;
   inset: 0;
@@ -801,6 +812,9 @@ body.eg-marketing-body {
   mix-blend-mode: multiply;
   opacity: 0.9;
   pointer-events: none;
+  clip-path: inset(4px);
+  -webkit-mask-image: radial-gradient(ellipse 49% 49% at 50% 50%, #000 84%, transparent 100%);
+  mask-image: radial-gradient(ellipse 49% 49% at 50% 50%, #000 84%, transparent 100%);
 }
 
 .mkt-circle-video {
@@ -852,9 +866,11 @@ body.eg-marketing-body {
 }
 
 .mkt-circle-cta {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  bottom: 22%;
+  transform: translateX(-50%);
   z-index: 2;
-  margin-top: 18%;
 }
 
 @keyframes eg-aura-breathe {
@@ -906,19 +922,91 @@ body.eg-marketing-body {
 /* ── Responsive ── */
 @media (max-width: 900px) {
   .mkt-pillars { grid-template-columns: 1fr; }
-  .mkt-workbench { grid-template-columns: 1fr; }
+  .mkt-workbench { grid-template-columns: 1fr; gap: 1rem; }
   .mkt-cmd-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 0.45rem;
+    padding-bottom: 0.2rem;
   }
+  .mkt-cmd-list::-webkit-scrollbar { display: none; }
+  .mkt-cmd-tab {
+    flex: 0 0 auto;
+    padding: 0.5rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-soft);
+    background: color-mix(in srgb, var(--card) 60%, transparent);
+  }
+  .mkt-cmd-title,
   .mkt-cmd-desc { display: none; }
+  .mkt-terminal { min-height: 360px; }
   .mkt-research-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 640px) {
-  .mkt-header-inner { padding: 0.75rem 1.1rem; }
-  .mkt-nav { gap: 0.85rem; }
+  .mkt-header-inner { padding: 0.72rem 1rem; gap: 0.65rem; }
+  .mkt-brand img { height: 21px; }
+  .mkt-nav { gap: 0.72rem; }
+  .mkt-nav a { font-size: 11px; }
   .mkt-nav .mkt-nav-hide-sm { display: none; }
-  .mkt-install-pill { font-size: 13px; padding: 0.8rem 1.05rem; width: 100%; justify-content: space-between; }
-  .mkt-term-body { font-size: 11.5px; padding: 1.15rem; min-height: 270px; }
+  .eg-theme-btn {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .eg-theme-label { display: none; }
+
+  .mkt-hero { min-height: 540px; }
+  .mkt-hero-inner { padding: 3.75rem 1.15rem 7.5rem; }
+  .mkt-hero-crags {
+    top: 235px;
+    -webkit-mask-size: 165% auto;
+    mask-size: 165% auto;
+  }
+  .mkt-hero h1 { font-size: 2.55rem; }
+  .mkt-hero-sub { font-size: 1.02rem; margin-bottom: 1.9rem; }
+
+  .mkt-section { padding: 3.1rem 1.15rem; }
+  .mkt-pillar { padding: 1.45rem 1.35rem; }
+  .mkt-pillar-plate { width: 58px; height: 58px; }
+  .mkt-essay-card { padding: 1.45rem 1.35rem; }
+  .mkt-essay-emblem { width: 50px; height: 50px; }
+
+  .mkt-install-pill {
+    font-size: 13px;
+    padding: 0.82rem 1.1rem;
+    width: 100%;
+    max-width: 340px;
+    justify-content: space-between;
+  }
+
+  .mkt-term-body { font-size: 11.5px; padding: 1.15rem; line-height: 1.62; }
+  .mkt-terminal { min-height: 330px; }
+
+  /* Keep rotating wizards unobstructed on mobile — install pill sits cleanly underneath */
+  .mkt-closing { padding: 3.25rem 1.15rem 3.75rem; }
+  .mkt-circle-stage { width: 100%; max-width: 380px; }
+  .mkt-circle-cta {
+    position: static;
+    transform: none;
+    margin-top: 1.25rem;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+
+  .mkt-footer { padding: 1.75rem 1.15rem 2.25rem; }
+  .mkt-footer-inner {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.9rem;
+    font-size: 11.5px;
+  }
+  .mkt-footer-links { justify-content: center; gap: 0.75rem 1.1rem; }
 }
