@@ -10,9 +10,9 @@ Egregore is an open-source environment shaped around the physics of context gard
 - Works with: Claude Code, Codex, Pi
 - Open-source repository: https://github.com/egregore-labs/egregore
 
-## Research (Publication Graph)
+## Research (From the Lab)
 
-- [Research Index](https://egregore.xyz/research): Map of linked essays on living memory and context gardening.
+- [Research Index](https://egregore.xyz/research): Self-contained, connected essays from Egregore Lab.
 - [Context Gardening](https://egregore.xyz/research/context-gardening): Five-movement practice of organic capture, accumulation, distillation, sense-making, and looping; cognitive entropy and permaculture tending.
 - [Towards Shared Minds](https://egregore.xyz/research/towards-shared-minds): How shared memory and terminal-native coordination turn single-player AI into collective cognition.
 

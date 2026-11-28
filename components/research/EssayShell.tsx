@@ -70,9 +70,9 @@ export function EssayShell({ slug, epigraph, children }: EssayShellProps) {
 
         <article className="eg-prose">{children}</article>
 
-        <footer className="eg-colophon" aria-label="Publication graph">
+        <footer className="eg-colophon" aria-label="Connected reading">
           <div>
-            <div className="eg-colophon-label">Publication Graph &middot; Linked Essays</div>
+            <div className="eg-colophon-label">Connected Reading</div>
             <nav className="eg-pub-graph-row">
               <ColophonNodeLink slug={slug} currentSlug={slug} />
               <span className="eg-pub-edge" aria-hidden="true">

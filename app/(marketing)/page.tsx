@@ -15,40 +15,25 @@ export default function HomePage() {
         <section className="mkt-hero">
           <HeroFieldCanvas />
           <div className="mkt-hero-inner">
-            <div className="mkt-kicker">
-              <span className="mkt-kicker-dot" aria-hidden="true" />
-              <span>Claude Code &middot; Codex &middot; Pi</span>
-            </div>
-
             <h1>Towards shared minds</h1>
 
             <p className="mkt-hero-sub">
-              An open, Git-backed environment shaped around the physics of context gardening &mdash;
-              turning the traces of human-AI work into compounding memory across sessions and teams.
+              AI-native collaboration is here. Turn the traces of your team&apos;s work into
+              persistent collective cognition.
             </p>
 
             <div className="mkt-cta-group">
               <CopyCommandPill />
               <div className="mkt-hero-links">
-                <Link href="/research/context-gardening">Read Context Gardening &rarr;</Link>
-                <Link href="/docs/guides/installation">Installation guide</Link>
-                <Link href="/research">Publication graph</Link>
+                <Link href="/docs">Documentation</Link>
+                <Link href="/research">From the lab</Link>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Pillars */}
-        <section className="mkt-section" aria-labelledby="pillars-heading">
-          <div className="mkt-section-head">
-            <div className="mkt-section-kicker">The Physics</div>
-            <h2 id="pillars-heading">Memory that compounds through use</h2>
-            <p>
-              Plain, versioned Markdown underneath; lightweight coordination rituals at the edges.
-              Work once, keep provenance intact, and let future sessions inherit real judgment.
-            </p>
-          </div>
-
+        {/* Value Propositions */}
+        <section className="mkt-section" aria-label="Core capabilities">
           <div className="mkt-pillars">
             <article className="mkt-pillar">
               <svg className="mkt-pillar-glyph" viewBox="0 0 38 38" fill="none" aria-hidden="true">
@@ -57,11 +42,11 @@ export default function HomePage() {
                 <circle cx="19" cy="19" r="3" fill="currentColor" />
                 <line x1="19" y1="4" x2="19" y2="11" stroke="currentColor" strokeWidth="1.2" strokeDasharray="2 2" />
               </svg>
-              <h3>Context gardening</h3>
+              <h3>Organizational cognition</h3>
               <p>
-                Capture happens in motion. Decisions, dead ends, and working models accumulate in
-                open Markdown before anyone knows which trace a future question will render
-                indispensable.
+                Every session leaves a trace. Decisions, patterns, and handoffs structured and ready
+                to build on &mdash; persistent context beyond individual sessions, compounding into
+                institutional knowledge any member, human or AI, can work with.
               </p>
             </article>
 
@@ -73,11 +58,11 @@ export default function HomePage() {
                 <path d="M12.5 14.5 L17 23.5 M25.5 14.5 L21 23.5" stroke="currentColor" strokeWidth="1.2" opacity="0.65" />
                 <path d="M13.5 12 H24.5" stroke="currentColor" strokeWidth="1.1" strokeDasharray="2 3" opacity="0.5" />
               </svg>
-              <h3>Multi-harness continuity</h3>
+              <h3>Multi-agent continuity</h3>
               <p>
-                Run Claude Code, Codex, or Pi against the same living ground. Handoffs carry
-                reasoning, trade-offs, and open threads cleanly across sessions, branches, and
-                teammates.
+                Human-AI pairs communicating across a rich, shared context space. Handoffs carry not
+                just state, but the reasoning that produced it &mdash; enabling speed and situational
+                awareness for people, and depth for agents picking up the thread.
               </p>
             </article>
 
@@ -88,11 +73,11 @@ export default function HomePage() {
                 <circle cx="30" cy="25" r="2.2" fill="currentColor" />
                 <path d="M10.5 12.2 Q19 16 28.5 23.8" stroke="currentColor" strokeWidth="1.3" />
               </svg>
-              <h3>Reflective tending</h3>
+              <h3>Deep pattern recognition</h3>
               <p>
-                Separate deterministic, bounded search from intelligence. Surface forgotten
-                adjacencies, contradictions, and unanswered gaps before speed turns into cognitive
-                entropy.
+                Your organization generates more signal than anyone can track. Deep pattern
+                recognition makes the invisible visible &mdash; revealing how your team actually
+                operates, where it&apos;s converging, and where coordination itself can evolve.
               </p>
             </article>
           </div>
@@ -101,14 +86,10 @@ export default function HomePage() {
         <hr className="mkt-rule" />
 
         {/* Interactive Command Workbench */}
-        <section className="mkt-section" aria-labelledby="rituals-heading">
+        <section className="mkt-section" aria-labelledby="commands-heading">
           <div className="mkt-section-head">
-            <div className="mkt-section-kicker">Workflows</div>
-            <h2 id="rituals-heading">Coordination inside the terminal</h2>
-            <p>
-              Five lightweight verbs turn everyday sessions into durable, searchable memory without
-              asking anyone to maintain a separate wiki.
-            </p>
+            <div className="mkt-section-kicker">Features</div>
+            <h2 id="commands-heading">Coordination inside the terminal</h2>
           </div>
 
           <CommandShowcase />
@@ -116,15 +97,11 @@ export default function HomePage() {
 
         <hr className="mkt-rule" />
 
-        {/* From the Lab — Publication Graph */}
+        {/* From the Lab */}
         <section className="mkt-section" aria-labelledby="research-heading">
           <div className="mkt-section-head">
             <div className="mkt-section-kicker">From the Lab</div>
-            <h2 id="research-heading">The publication graph</h2>
-            <p>
-              Short, self-contained essays on context gardening, cognitive entropy, and shared
-              minds &mdash; written to stand on their own and link together.
-            </p>
+            <h2 id="research-heading">Research &amp; essays</h2>
           </div>
 
           <div className="mkt-research-grid">
@@ -148,10 +125,10 @@ export default function HomePage() {
 
           <div className="mkt-graph-strip">
             <span>
-              Forthcoming in the graph:{" "}
+              Forthcoming:{" "}
               {FORTHCOMING_ESSAYS.map((n) => n.title).join(" \u00B7 ")}
             </span>
-            <Link href="/research">Explore the full graph &rarr;</Link>
+            <Link href="/research">All research &rarr;</Link>
           </div>
         </section>
 
@@ -159,10 +136,10 @@ export default function HomePage() {
 
         {/* Closing CTA */}
         <section className="mkt-closing">
-          <h2>Start tending the soil</h2>
+          <h2>Try it now</h2>
           <p>
-            Every garden begins with an accumulative substrate. Open-source, local-first, and ready
-            in one command.
+            <strong>Draw the magic circle.</strong> One command. Egregore becomes your team&apos;s
+            shared brain.
           </p>
           <CopyCommandPill />
         </section>
@@ -170,7 +147,7 @@ export default function HomePage() {
 
       <footer className="mkt-footer">
         <div className="mkt-footer-inner">
-          <span>Egregore &middot; Open-source organizational memory</span>
+          <span>For enterprise inquiries &mdash; <a href="mailto:info@egregore.xyz">info@egregore.xyz</a></span>
           <div className="mkt-footer-links">
             <Link href="/research">research</Link>
             <Link href="/docs">docs</Link>
@@ -186,7 +163,6 @@ export default function HomePage() {
             <a href="https://x.com/egregore_xyz" target="_blank" rel="noopener noreferrer">
               x
             </a>
-            <a href="mailto:info@egregore.xyz">info@egregore.xyz</a>
           </div>
         </div>
       </footer>

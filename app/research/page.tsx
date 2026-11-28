@@ -30,12 +30,12 @@ export default function ResearchIndexPage() {
       <main className="eg-research-index">
         <header className="eg-hero">
           <div className="eg-hero-meta">
-            <span>Publication Graph</span>
-            <span className="eg-hero-meta-dim">&middot; Egregore Lab</span>
+            <span>From the Lab</span>
+            <span className="eg-hero-meta-dim">&middot; Egregore Research</span>
           </div>
-          <h1 className="eg-hero-title">Field Notes on Living Memory</h1>
+          <h1 className="eg-hero-title">Research &amp; Field Notes</h1>
           <p className="eg-hero-sub">
-            Short, self-contained essays written to stand on their own and link to one another &mdash; mapping the practice and physics of working with persistent agentic memory.
+            Short, self-contained essays written to stand on their own and connect to one another.
           </p>
         </header>
 
@@ -67,7 +67,7 @@ export default function ResearchIndexPage() {
 
         <section aria-labelledby="forthcoming-heading">
           <div id="forthcoming-heading" className="eg-section-kicker">
-            In the Graph &middot; Forthcoming
+            Forthcoming
           </div>
           <div className="eg-stub-list">
             {FORTHCOMING_ESSAYS.map((node) => (

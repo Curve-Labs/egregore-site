@@ -1,153 +1,243 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface CommandSpec {
   id: string;
   cmd: string;
+  args?: string;
   title: string;
   desc: string;
   branch: string;
-  render: () => React.ReactNode;
+  blocks: Array<() => React.ReactNode>;
 }
 
 const COMMANDS: CommandSpec[] = [
   {
+    id: "invite",
+    cmd: "/invite",
+    args: "mia@studio.dev",
+    title: "Make it multiplayer",
+    desc: "One command brings a teammate into shared memory and coordination workflows from session one.",
+    branch: "develop",
+    blocks: [
+      () => <span className="mkt-term-dim">  Inviting mia@studio.dev...</span>,
+      () => (
+        <>
+          {"  "}
+          <span className="mkt-term-accent">&#10003;</span> GitHub org invitation sent{"\n  "}
+          <span className="mkt-term-accent">&#10003;</span> Memory access granted{"\n  "}
+          <span className="mkt-term-accent">&#10003;</span> Shared relationships linked
+        </>
+      ),
+      () => (
+        <span className="mkt-term-dim">
+          {"  Mia inherits your organization's accumulated context from her first session.\n  "}
+          <span className="mkt-term-accent">&rarr;</span> handoff something to get her started
+        </span>
+      ),
+    ],
+  },
+  {
     id: "handoff",
     cmd: "/handoff",
-    title: "Carry reasoning, not just diffs",
-    desc: "Pass working state, settled decisions, and unresolved threads to a teammate or your future self.",
-    branch: "dev/alex/design-tokens",
-    render: () => (
-      <>
-        <span className="mkt-term-prompt">$ /handoff</span>{" "}
-        <span className="mkt-term-soft">to mia</span>
-        {"\n\n"}
-        <span className="mkt-term-accent">&#9998; Handoff recorded</span>
-        {"\n\n"}
-        <span className="mkt-term-dim">  Settled:</span>
-        {"\n  Sovereign ledger/bedrock tokens wired across /research and /docs\n  301 redirect active for legacy Context Gardening URL\n\n"}
-        <span className="mkt-term-dim">  Open threads:</span>
-        {"\n  "}
-        <span className="mkt-term-accent">&rarr;</span>
-        {" verify mobile spacing on kinetic figure captions\n  "}
-        <span className="mkt-term-accent">&rarr;</span>
-        {" audit print stylesheet contrast in dark mode\n\n"}
-        <span className="mkt-term-accent">&#10003;</span>{" "}
-        <span className="mkt-term-dim">
-          committed to memory &middot; Mia&apos;s next session restores this context automatically
-        </span>
-      </>
-    ),
-  },
-  {
-    id: "deep-reflect",
-    cmd: "/deep-reflect",
-    title: "Surface patterns & blind spots",
-    desc: "Read accumulated memory back against a hard question — finding contradictions, convergence, and unanswered gaps.",
-    branch: "develop",
-    render: () => (
-      <>
-        <span className="mkt-term-prompt">$ /deep-reflect</span>{" "}
-        <span className="mkt-term-soft">&quot;where is our onboarding leaking trust?&quot;</span>
-        {"\n\n"}
-        <span className="mkt-term-dim">  &#8981; searching shared memory across 42 sessions &amp; 9 interviews...</span>
-        {"\n\n"}
-        <span className="mkt-term-accent">&#9670; convergence</span>{" "}
-        <span className="mkt-term-soft">&middot; 4 sources</span>
-        {"\n  Users hesitate before granting write permissions when branch\n  isolation is explained in Git jargon instead of safety outcomes.\n\n"}
-        <span className="mkt-term-warn">&#9650; tension</span>{" "}
-        <span className="mkt-term-soft">&middot; 2 decisions</span>
-        {"\n  Day-one full ingestion conflicts with the Aug 28 boundary gate.\n\n"}
-        <span className="mkt-term-note">&#9675; gap</span>{" "}
-        <span className="mkt-term-soft">&middot; unanswered</span>
-        {"\n  No record defines what can be ingested under NDA before DPA sign-off."}
-      </>
-    ),
-  },
-  {
-    id: "activity",
-    cmd: "/activity",
-    title: "See the living board",
-    desc: "Open handoffs, recent sessions, and active explorations in one quiet terminal view — without status meetings.",
-    branch: "develop",
-    render: () => (
-      <>
-        <span className="mkt-term-prompt">$ /activity</span>
-        {"\n\n"}
-        <span className="mkt-term-soft">STUDIO EGREGORE &middot; ACTIVITY</span>
-        {"\n"}
-        <span className="mkt-term-dim">──────────────────────────────────────────────────────</span>
-        {"\n"}
-        {"3 sessions today. Mia shipped the token migration.\nJordan opened the retrieval evaluation branch.\n\n"}
-        <span className="mkt-term-dim">HANDOFFS</span>
-        {"\n  "}
-        <span className="mkt-term-accent">&bull;</span>
-        {" Mia \u2192 you: token audit before preview deploy "}
-        <span className="mkt-term-dim">(2h ago)</span>
-        {"\n\n"}
-        <span className="mkt-term-dim">RECENT SESSIONS</span>
-        {"\n  Alex     design-tokens & essay shell\n  Mia      sovereign palette parity\n  Jordan   retrieval latency benchmark\n\n"}
-        <span className="mkt-term-dim">QUESTS</span>
-        {"\n  website-seo           6 artifacts \u00B7 active\n  sentience-loops      14 artifacts \u00B7 active"}
-      </>
-    ),
+    title: "Atomic unit of AI-native coordination",
+    desc: "Carries not just the state of work, but the decisions, trade-offs, and reasoning that produced it.",
+    branch: "dev/alex/dashboard-redesign",
+    blocks: [
+      () => <span className="mkt-term-accent">&#9998; Handoff saved</span>,
+      () => (
+        <>
+          <span className="mkt-term-dim">  What I did:</span>
+          {"\n  Redesigned the dashboard layout, rewired data layer\n  Added responsive breakpoints for mobile"}
+        </>
+      ),
+      () => (
+        <>
+          <span className="mkt-term-dim">  Still open:</span>
+          {"\n  "}
+          <span className="mkt-term-accent">&rarr;</span> loading state flickers on slow connections
+          {"\n  "}
+          <span className="mkt-term-accent">&rarr;</span> accessibility audit on new color tokens
+        </>
+      ),
+      () => (
+        <>
+          <span className="mkt-term-accent">&#10003;</span>{" "}
+          <span className="mkt-term-dim">
+            pushed to memory &middot; Alex&apos;s next session will restore this context
+          </span>
+        </>
+      ),
+    ],
   },
   {
     id: "save",
     cmd: "/save",
-    title: "Git hygiene without the ceremony",
-    desc: "Stage, format the commit with session provenance, push your isolated workspace, and open or update a PR.",
-    branch: "dev/alex/design-tokens",
-    render: () => (
-      <>
-        <span className="mkt-term-prompt">$ /save</span>
-        {"\n\n"}
-        <span className="mkt-term-dim">  Workspace: dev/alex/design-tokens (isolated worktree)</span>
-        {"\n\n  "}
-        <span className="mkt-term-accent">&#10003;</span>
-        {" 52/52 tests passed\n  "}
-        <span className="mkt-term-accent">&#10003;</span>
-        {" committed: feat(site): align research & docs onto sovereign theme\n  "}
-        <span className="mkt-term-accent">&#10003;</span>
-        {" pushed to origin\n\n"}
-        <span className="mkt-term-accent">&#10003;</span>{" "}
-        <span className="mkt-term-soft">Draft PR #151 updated</span>
-        {"\n"}
-        <span className="mkt-term-dim">  deploy-preview-151--egregore-core.netlify.app</span>
-      </>
-    ),
+    title: "Automate the git workflow",
+    desc: "Stage, commit with provenance, push, and open a pull request in a single command.",
+    branch: "dev/alex/dashboard-redesign",
+    blocks: [
+      () => (
+        <>
+          Saving to <span className="mkt-term-accent">dev/alex/dashboard-redesign</span>
+        </>
+      ),
+      () => (
+        <span className="mkt-term-dim">
+          {"  \u2713 4 files staged\n  \u2713 committed: \"redesign dashboard layout + mobile breakpoints\"\n  \u2713 pushed to origin"}
+        </span>
+      ),
+      () => (
+        <>
+          <span className="mkt-term-accent">&#10003;</span> PR #87 created{"\n"}
+          <span className="mkt-term-dim">
+            {"  github.com/studio/app/pull/87\n  "}
+            <span className="mkt-term-accent">&rarr;</span> Mia added as reviewer
+          </span>
+        </>
+      ),
+    ],
   },
   {
-    id: "invite",
-    cmd: "/invite",
-    title: "Open the soil to teammates",
-    desc: "Bring a collaborator into shared memory and coordination rituals from their very first session.",
+    id: "activity",
+    cmd: "/activity",
+    title: "See the whole board",
+    desc: "What happened today, open threads, pending handoffs, and active momentum — worth a thousand standups.",
     branch: "develop",
-    render: () => (
-      <>
-        <span className="mkt-term-prompt">$ /invite</span>{" "}
-        <span className="mkt-term-soft">mia@studio.dev</span>
-        {"\n\n"}
-        <span className="mkt-term-dim">  Preparing workspace access for mia@studio.dev...</span>
-        {"\n\n  "}
-        <span className="mkt-term-accent">&#10003;</span>
-        {" Repository access granted\n  "}
-        <span className="mkt-term-accent">&#10003;</span>
-        {" Shared memory & search provisioned\n  "}
-        <span className="mkt-term-accent">&#10003;</span>
-        {" Member profile initialized\n\n"}
-        <span className="mkt-term-dim">
-          {"  Mia inherits your team's accumulated context from session one."}
-        </span>
-      </>
-    ),
+    blocks: [
+      () => (
+        <>
+          <span className="mkt-term-soft">STUDIO EGREGORE &middot; ACTIVITY</span>{" "}
+          <span className="mkt-term-dim">alex &middot; today</span>
+          {"\n"}
+          <span className="mkt-term-dim">──────────────────────────────────────────────────────</span>
+          {"\n3 sessions today. Mia shipped the new color system.\nJordan's migration is ready for review."}
+        </>
+      ),
+      () => (
+        <>
+          <span className="mkt-term-dim">HANDOFFS</span>
+          {"\n  "}
+          <span className="mkt-term-accent">&bull;</span> Mia &rarr; you: color token review{" "}
+          <span className="mkt-term-dim">(2h ago)</span>
+        </>
+      ),
+      () => (
+        <>
+          <span className="mkt-term-dim">SESSIONS</span>
+          {"\n  Today     Alex: dashboard redesign\n  Today     Mia: color system + design tokens\n  Today     Jordan: v2 schema migration"}
+        </>
+      ),
+      () => (
+        <>
+          <span className="mkt-term-dim">QUESTS (2 active)</span>
+          {"\n  onboarding-flow    12 artifacts &middot; 3d ago\n  perf-audit          4 artifacts &middot; 1d ago"}
+        </>
+      ),
+    ],
+  },
+  {
+    id: "deep-reflect",
+    cmd: "/deep-reflect",
+    args: "on the architecture disagreement",
+    title: "Surface what\u2019s beneath",
+    desc: "Traverses accumulated decisions, handoffs, and quests to reveal the patterns forming between them.",
+    branch: "develop",
+    blocks: [
+      () => <span className="mkt-term-dim">  Reading 43 artifacts across 3 quests...</span>,
+      () => (
+        <>
+          <span className="mkt-term-soft">  &#9679; Selecting relevant evidence...</span>
+          {"\n"}
+          <span className="mkt-term-dim">
+            {"    9 artifacts selected \u00B7 5 weeks \u00B7 27 linked threads\n    3/3 consensus on core finding."}
+          </span>
+        </>
+      ),
+      () => (
+        <>
+          {"  You're not having a technical disagreement.\n  You're having a disagreement about "}
+          <span className="mkt-term-accent">time</span>.{"\n\n"}
+          <span className="mkt-term-dim">
+            {"  Both sides cite the same handoff and the bitter lesson as\n  justification for opposite architectures. They agree on the\n  principle. They disagree on when \"the long run\" starts."}
+          </span>
+        </>
+      ),
+      () => (
+        <>
+          {"  "}
+          <span className="mkt-term-note">&#9670; gap</span>{" "}
+          <span className="mkt-term-soft">&middot; unnamed variable</span>
+          {"\n"}
+          <span className="mkt-term-dim">
+            {"    No artifact marks when \"the long run\" transitions to \"now.\""}
+          </span>
+        </>
+      ),
+    ],
   },
 ];
 
 export function CommandShowcase() {
   const [activeId, setActiveId] = useState(COMMANDS[0].id);
+  const [runKey, setRunKey] = useState(0);
+  const [typedLen, setTypedLen] = useState(0);
+  const [shownBlocks, setShownBlocks] = useState(0);
+
   const current = COMMANDS.find((c) => c.id === activeId) ?? COMMANDS[0];
+  const fullCmd = current.args ? `${current.cmd} ${current.args}` : current.cmd;
+
+  useEffect(() => {
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    if (reduced) {
+      setTypedLen(fullCmd.length);
+      setShownBlocks(current.blocks.length);
+      return;
+    }
+
+    setTypedLen(0);
+    setShownBlocks(0);
+
+    const timers: Array<ReturnType<typeof setTimeout>> = [];
+    let cancelled = false;
+
+    const charDelay = 24;
+    for (let i = 1; i <= fullCmd.length; i++) {
+      timers.push(
+        setTimeout(() => {
+          if (!cancelled) setTypedLen(i);
+        }, 70 + i * charDelay),
+      );
+    }
+
+    const cmdDoneAt = 70 + fullCmd.length * charDelay + 170;
+    current.blocks.forEach((_, idx) => {
+      timers.push(
+        setTimeout(() => {
+          if (!cancelled) setShownBlocks(idx + 1);
+        }, cmdDoneAt + idx * 185),
+      );
+    });
+
+    return () => {
+      cancelled = true;
+      timers.forEach(clearTimeout);
+    };
+  }, [activeId, runKey, fullCmd, current.blocks]);
+
+  const handleSelect = (id: string) => {
+    setActiveId(id);
+    setRunKey((k) => k + 1);
+  };
+
+  const typedText = fullCmd.slice(0, typedLen);
+  const cmdPart = typedText.slice(0, Math.min(typedText.length, current.cmd.length));
+  const argsPart = typedText.length > current.cmd.length ? typedText.slice(current.cmd.length) : "";
+  const isTyping = typedLen < fullCmd.length;
 
   return (
     <div className="mkt-workbench">
@@ -161,7 +251,7 @@ export function CommandShowcase() {
               role="tab"
               aria-selected={active}
               className={`mkt-cmd-tab${active ? " is-active" : ""}`}
-              onClick={() => setActiveId(item.id)}
+              onClick={() => handleSelect(item.id)}
             >
               <span className="mkt-cmd-name">
                 <span className="mkt-cmd-pip" aria-hidden="true" />
@@ -181,12 +271,37 @@ export function CommandShowcase() {
             <span />
             <span />
           </span>
-          <span>claude code &middot; codex &middot; pi</span>
+          <span>terminal</span>
         </div>
-        <div className="mkt-term-body">{current.render()}</div>
+
+        <div className="mkt-term-body">
+          <div className="mkt-term-cmd-line">
+            <span className="mkt-term-dim">$ </span>
+            <span className="mkt-term-prompt">{cmdPart}</span>
+            <span className="mkt-term-soft">{argsPart}</span>
+            {isTyping && <span className="mkt-term-cursor" aria-hidden="true" />}
+          </div>
+
+          <div className="mkt-term-stream">
+            {current.blocks.map((renderBlock, idx) => (
+              <div
+                key={`${current.id}-${runKey}-${idx}`}
+                className={`mkt-term-block${idx < shownBlocks ? " is-shown" : ""}`}
+              >
+                {renderBlock()}
+              </div>
+            ))}
+          </div>
+        </div>
+
         <div className="mkt-term-foot">
-          <span>{current.cmd}</span>
-          <span>branch: {current.branch}</span>
+          <span>
+            &gt; {current.cmd}
+            {!isTyping && shownBlocks >= current.blocks.length && (
+              <span className="mkt-term-cursor mkt-term-cursor-idle" aria-hidden="true" />
+            )}
+          </span>
+          <span>&#9889; {current.branch}</span>
         </div>
       </div>
     </div>
