@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { PUBLICATIONS, PUBLICATION_BY_SLUG, getArticleJsonLd } from "@/lib/publications";
-import { ThemeToggle } from "@/components/sovereign/ThemeToggle";
+import { SovereignHeader } from "@/components/sovereign/SovereignHeader";
 import { ColophonNodeLink, PublicationGraphProvider } from "./GraphLink";
 import { InstallPill } from "./InstallPill";
 
@@ -28,34 +28,20 @@ export function EssayShell({ slug, epigraph, children }: EssayShellProps) {
         />
       )}
 
-      <header className="eg-topbar">
-        <div className="eg-topbar-inner">
-          <nav className="eg-crumb" aria-label="Breadcrumb">
-            <span className="eg-crumb-dot" aria-hidden="true" />
-            <Link href="/">egregore</Link>
-            <span aria-hidden="true">/</span>
-            <Link href="/research">research</Link>
-            <span aria-hidden="true">/</span>
-            <span className="eg-crumb-current">{pub?.slug ?? slug}</span>
-          </nav>
-
-          <div className="eg-topbar-actions">
-            <Link href="/docs" className="eg-nav-link">
-              docs
-            </Link>
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
+      <SovereignHeader active="research" narrow showProgress />
 
       <main className="eg-essay">
         <header className="eg-hero">
           <div className="eg-hero-meta">
+            <Link href="/research" className="eg-hero-back">
+              &larr; Research
+            </Link>
+            <span className="eg-hero-meta-dim">&middot;</span>
             <span>{pub?.kicker ?? "Essay"}</span>
             {pub?.displayDate && (
               <span className="eg-hero-meta-dim">
                 &middot; {pub.displayDate}
-                {pub.readingTime ? ` · ${pub.readingTime}` : ""}
+                {pub.readingTime ? ` \u00B7 ${pub.readingTime}` : ""}
               </span>
             )}
           </div>

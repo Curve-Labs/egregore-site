@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import { ThemeScript } from "@/components/sovereign/ThemeScript";
 import "../sovereign.css";
+import "@/components/sovereign/header.css";
 import "@/components/marketing/marketing.css";
 
 const SITE_URL = "https://egregore.xyz";

@@ -1,31 +1,13 @@
 import Link from "next/link";
 import { FORTHCOMING_ESSAYS, PUBLISHED_ESSAYS } from "@/lib/publications";
-import { ThemeToggle } from "@/components/sovereign/ThemeToggle";
+import { SovereignHeader } from "@/components/sovereign/SovereignHeader";
 import { PublicationGraphCanvas } from "@/components/research/PublicationGraphCanvas";
 import { InstallPill } from "@/components/research/InstallPill";
 
 export default function ResearchIndexPage() {
   return (
     <>
-      <header className="eg-topbar">
-        <div className="eg-topbar-inner">
-          <nav className="eg-crumb" aria-label="Breadcrumb">
-            <span className="eg-crumb-dot" aria-hidden="true" />
-            <Link href="/">egregore</Link>
-            <span aria-hidden="true">/</span>
-            <span className="eg-crumb-current">research</span>
-          </nav>
-          <div className="eg-topbar-actions">
-            <Link href="/docs" className="eg-nav-link">
-              docs
-            </Link>
-            <Link href="/rss.xml" className="eg-nav-link">
-              rss
-            </Link>
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
+      <SovereignHeader active="research" narrow />
 
       <main className="eg-research-index">
         <header className="eg-hero">

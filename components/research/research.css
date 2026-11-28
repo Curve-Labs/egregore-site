@@ -5,6 +5,7 @@ html {
   background: var(--paper);
   color: var(--ink);
   scroll-behavior: smooth;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -19,6 +20,7 @@ body.eg-research-body {
   line-height: 1.78;
   font-optical-sizing: auto;
   min-height: 100vh;
+  overflow-x: clip;
   transition: background 0.35s var(--ease), color 0.35s var(--ease);
 }
 
@@ -27,71 +29,10 @@ body.eg-research-body {
   color: var(--ink);
 }
 
-/* Sticky quiet top bar */
-.eg-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  background: color-mix(in srgb, var(--paper) 88%, transparent);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.eg-topbar-inner {
-  max-width: 840px;
-  margin: 0 auto;
-  padding: 0.85rem 1.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.eg-crumb {
-  font-family: var(--mono);
-  font-size: 11.5px;
-  letter-spacing: 0.04em;
-  color: var(--ink-faint);
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.eg-crumb a {
-  color: var(--ink-faint);
-  text-decoration: none;
-  transition: color 0.2s var(--ease);
-}
-
-.eg-crumb a:hover {
-  color: var(--t1);
-}
-
-.eg-crumb-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--t1);
-  display: inline-block;
-  flex-shrink: 0;
-}
-
-.eg-crumb-current {
-  color: var(--ink-soft);
-}
-
-.eg-topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
 .eg-nav-link {
   font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
   color: var(--ink-faint);
   text-decoration: none;
   transition: color 0.2s var(--ease);
@@ -101,32 +42,16 @@ body.eg-research-body {
   color: var(--ink);
 }
 
-.eg-theme-btn {
-  appearance: none;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 999px;
+.eg-hero-back {
   color: var(--ink-soft);
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  padding: 0.28rem 0.72rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.42rem;
-  cursor: pointer;
-  transition: border-color 0.2s var(--ease), color 0.2s var(--ease), background 0.2s var(--ease);
+  text-decoration: none;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  transition: color 0.18s var(--ease);
 }
 
-.eg-theme-btn:hover {
-  border-color: var(--t1);
-  color: var(--ink);
-  background: var(--card);
-}
-
-.eg-theme-btn:focus-visible {
-  outline: 2px solid var(--t2);
-  outline-offset: 2px;
+.eg-hero-back:hover {
+  color: var(--t1);
 }
 
 /* Reading measure */
@@ -432,10 +357,12 @@ body.eg-research-body {
   text-decoration: none;
 }
 
-/* Ambient kinetic figure frame */
+/* Ambient kinetic figure frame — breaks softly outside the reading measure on wide screens,
+   and stays 100% flush inside the column on mobile (no translateX shift bug). */
 .eg-artifact-break {
-  width: min(820px, calc(100vw - 2.5rem));
-  margin: 2.9rem 0 3.2rem;
+  width: min(820px, calc(100vw - 3rem));
+  margin-top: 2.9rem;
+  margin-bottom: 3.2rem;
   margin-left: 50%;
   transform: translateX(-50%);
 }
@@ -742,27 +669,34 @@ body.eg-research-body {
   color: var(--ink-soft);
 }
 
-@media (max-width: 640px) {
-  body.eg-research-body { font-size: 17px; line-height: 1.7; overflow-x: clip; }
-  .eg-topbar-inner { padding: 0.72rem 1rem; gap: 0.65rem; }
-  .eg-crumb { font-size: 11px; gap: 0.35rem; }
-  .eg-theme-btn {
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    justify-content: center;
-    flex-shrink: 0;
+@media (max-width: 720px) {
+  .eg-artifact-break {
+    width: 100%;
+    margin: 2.1rem 0 2.4rem;
+    margin-left: 0;
+    transform: none;
   }
-  .eg-theme-label { display: none; }
-  .eg-essay { padding: 2.5rem 1.15rem 4.5rem; }
-  .eg-research-index { padding: 2.5rem 1.15rem 4.5rem; }
-  .eg-artifact-break { width: calc(100vw - 1.5rem); margin: 2.2rem 0 2.5rem; }
-  .eg-artifact-canvas { height: 280px; }
+}
+
+@media (max-width: 640px) {
+  body.eg-research-body { font-size: 17.2px; line-height: 1.72; overflow-x: clip; }
+  .eg-essay { padding: 2.25rem 1.2rem 4.25rem; }
+  .eg-research-index { padding: 2.25rem 1.2rem 4.25rem; }
+  .eg-hero { margin-bottom: 2.4rem; }
+  .eg-hero-title { font-size: 2.2rem; margin-bottom: 1.65rem; }
+  .eg-hero-meta { font-size: 10.5px; gap: 0.45rem; }
+  .eg-artifact-canvas { height: 255px; }
+  .eg-artifact-whisper { padding: 0.68rem 0.9rem; }
+  .eg-phase-strip { font-size: 10.2px; gap: 0.45rem 0.85rem; }
   .eg-artifact-hint { display: none; }
+  .eg-graph-panel { padding: 0.85rem; }
+  .eg-graph-svg { height: 195px; }
+  .eg-colophon-foot { flex-direction: column; align-items: flex-start; }
+  .eg-install-pill { width: 100%; justify-content: space-between; }
 }
 
 @media print {
-  .eg-topbar, .eg-node-popover { display: none !important; }
+  .sg-header, .eg-node-popover { display: none !important; }
   .eg-essay { padding: 0; max-width: 100%; }
   .eg-artifact-frame { box-shadow: none; break-inside: avoid; }
 }
