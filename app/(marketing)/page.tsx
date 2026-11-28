@@ -199,7 +199,6 @@ export default function HomePage() {
           <div className="mkt-footer-links">
             <Link href="/research">research</Link>
             <Link href="/docs">docs</Link>
-            <Link href="/pricing">pricing</Link>
             <Link href="/llms.txt">llms.txt</Link>
             <a
               href="https://github.com/egregore-labs/egregore"

@@ -51,13 +51,13 @@ export async function generateMetadata(props: { params: Promise<{ slug?: string[
       siteName: "Egregore",
       title: `${page.data.title} — Egregore Docs`,
       description,
-      images: [{ url: "/og/egregore-sovereign.png", width: 1200, height: 630, alt: page.data.title }],
+      images: [{ url: "/og/v2/docs.png", width: 1200, height: 630, alt: page.data.title }],
     },
     twitter: {
       card: "summary_large_image",
       title: `${page.data.title} — Egregore Docs`,
       description,
-      images: ["/og/egregore-sovereign.png"],
+      images: ["/og/v2/docs.png"],
     },
   };
 }

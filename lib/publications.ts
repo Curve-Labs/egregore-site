@@ -39,7 +39,7 @@ export const PUBLICATIONS: PublicationNode[] = [
       "A slower craft for thinking alongside intelligent machines — tending memory as a living metabolism of traces, pruning, and unforeseen adjacency rather than packing windows in advance.",
     description:
       "Context gardening is a practice of organic capture, accumulation, distillation, and sense-making — an alternative to top-down context engineering for single-player and shared AI work.",
-    ogImage: "/og/context-gardening.png",
+    ogImage: "/og/v2/context-gardening.png",
     keywords: [
       "context gardening",
       "context engineering",
@@ -68,7 +68,7 @@ export const PUBLICATIONS: PublicationNode[] = [
       "When solitary terminals open onto common ground, context begins to compound across people and sessions — turning single-player capability into a shared, evolving intelligence.",
     description:
       "Groups who share persistent context and frontier AI capabilities will be the most significant force in AI-native production. On Egregore, heteronoetic coordination, and shared memory.",
-    ogImage: "/og/shared-minds.png",
+    ogImage: "/og/v2/towards-shared-minds.png",
     keywords: [
       "towards shared minds",
       "multiplayer AI",
@@ -93,7 +93,7 @@ export const PUBLICATIONS: PublicationNode[] = [
       "The steady disordering of a system’s interior life under speed pressure — why some substrates amplify decay while others regulate it.",
     description:
       "The steady disordering of a system’s interior life under speed pressure.",
-    ogImage: "/og-image.png",
+    ogImage: "/og/v2/research.png",
     keywords: ["cognitive entropy", "context rot", "organizational memory"],
     linksTo: ["context-gardening", "sentience-mechanisms"],
     graphPos: { x: 0.54, y: 0.74 },
@@ -110,7 +110,7 @@ export const PUBLICATIONS: PublicationNode[] = [
       "How reflexive capture and reflective tending close into quiet feedback loops that notice drift, surface forgotten threads, and mark what the archive cannot yet answer.",
     description:
       "Quiet feedback loops that register drift, surface forgotten threads, and draw attention where memory needs care.",
-    ogImage: "/og-image.png",
+    ogImage: "/og/v2/research.png",
     keywords: ["sentience mechanisms", "reflective tending", "agentic memory"],
     linksTo: ["context-gardening", "cognitive-entropy"],
     graphPos: { x: 0.78, y: 0.68 },

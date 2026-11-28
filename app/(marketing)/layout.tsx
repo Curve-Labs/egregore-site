@@ -44,7 +44,7 @@ export const metadata: Metadata = {
       "AI-native collaboration is here. Turn the traces of your team's work into persistent collective cognition.",
     images: [
       {
-        url: "/og/egregore-sovereign.png",
+        url: "/og/v2/home.png",
         width: 1200,
         height: 630,
         alt: "Egregore — Towards shared minds",
@@ -56,7 +56,7 @@ export const metadata: Metadata = {
     title: "Egregore — Towards shared minds",
     description:
       "AI-native collaboration is here. Turn the traces of your team's work into persistent collective cognition.",
-    images: ["/og/egregore-sovereign.png"],
+    images: ["/og/v2/home.png"],
   },
 };
 

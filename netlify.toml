@@ -19,6 +19,18 @@
   status = 301
   force = true
 
+[[redirects]]
+  from = "/pricing"
+  to = "/"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/pricing/"
+  to = "/"
+  status = 302
+  force = true
+
 [[headers]]
   for = "/llms.txt"
   [headers.values]
