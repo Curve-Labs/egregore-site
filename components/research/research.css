@@ -5,7 +5,6 @@ html {
   background: var(--paper);
   color: var(--ink);
   scroll-behavior: smooth;
-  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
