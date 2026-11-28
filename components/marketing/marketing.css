@@ -135,17 +135,15 @@ body.eg-marketing-body {
 
 .mkt-hero-crags {
   position: absolute;
-  left: 50%;
-  bottom: -24px;
-  transform: translateX(-50%);
-  width: min(1480px, 130vw);
-  aspect-ratio: 2000 / 791;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   background-color: var(--ink-faint);
-  opacity: 0.42;
+  opacity: 0.4;
   -webkit-mask-image: url("/plates/hero-crags.png");
   mask-image: url("/plates/hero-crags.png");
-  -webkit-mask-size: contain;
-  mask-size: contain;
+  -webkit-mask-size: cover;
+  mask-size: cover;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
   -webkit-mask-position: center bottom;
@@ -156,7 +154,7 @@ body.eg-marketing-body {
 
 [data-theme="bedrock"] .mkt-hero-crags {
   background-color: var(--ink-soft);
-  opacity: 0.34;
+  opacity: 0.3;
 }
 
 .mkt-hero-veil {
@@ -768,8 +766,8 @@ body.eg-marketing-body {
 
 .mkt-circle-stage {
   position: relative;
-  width: min(580px, 100%);
-  aspect-ratio: 1200 / 745;
+  width: min(600px, 100%);
+  aspect-ratio: 800 / 496;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -792,18 +790,47 @@ body.eg-marketing-body {
   pointer-events: none;
 }
 
-.mkt-circle-ring {
+/* Smooth rotating wizards video — pure-CSS Sovereign token tinting in both light & dark */
+.mkt-circle-video-wrap {
   position: absolute;
-  width: 58%;
-  height: 36%;
-  bottom: 15%;
-  border-radius: 50%;
-  border: 1px dashed color-mix(in srgb, var(--t1) 36%, transparent);
-  animation: eg-aura-breathe 6.5s ease-in-out infinite reverse;
+  inset: 0;
+  isolation: isolate;
+  mix-blend-mode: multiply;
+  opacity: 0.9;
   pointer-events: none;
 }
 
-.mkt-circle-plate {
+.mkt-circle-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: invert(1);
+}
+
+.mkt-circle-tint {
+  position: absolute;
+  inset: 0;
+  background-color: var(--t1);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+[data-theme="bedrock"] .mkt-circle-video-wrap {
+  mix-blend-mode: screen;
+  opacity: 0.92;
+}
+
+[data-theme="bedrock"] .mkt-circle-video {
+  filter: none;
+}
+
+[data-theme="bedrock"] .mkt-circle-tint {
+  mix-blend-mode: multiply;
+}
+
+.mkt-circle-plate-fallback {
+  display: none;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -833,8 +860,9 @@ body.eg-marketing-body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mkt-circle-aura,
-  .mkt-circle-ring { animation: none; }
+  .mkt-circle-aura { animation: none; }
+  .mkt-circle-video-wrap { display: none; }
+  .mkt-circle-plate-fallback { display: block; }
 }
 
 .mkt-footer {

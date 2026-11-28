@@ -36,7 +36,7 @@ export const PUBLICATIONS: PublicationNode[] = [
     author: "Cem Dagdelen",
     readingTime: "5 min read",
     summary:
-      "Understanding gathers in the margins of doing. A five-movement practice of organic capture, accumulation, distillation, and sense-making for living with intelligent machines.",
+      "A slower craft for thinking alongside intelligent machines — tending memory as a living metabolism of traces, pruning, and unforeseen adjacency rather than packing windows in advance.",
     description:
       "Context gardening is a practice of organic capture, accumulation, distillation, and sense-making — an alternative to top-down context engineering for single-player and shared AI work.",
     ogImage: "/og-image.png",
@@ -65,7 +65,7 @@ export const PUBLICATIONS: PublicationNode[] = [
     author: "Cem Dagdelen",
     readingTime: "6 min read",
     summary:
-      "What changes when a multitude gardens the same soil — how differing vantage points, vocabularies, and disagreements compound into collective cognition.",
+      "When solitary terminals open onto common ground, context begins to compound across people and sessions — turning single-player capability into a shared, evolving intelligence.",
     description:
       "Groups who share persistent context and frontier AI capabilities will be the most significant force in AI-native production. On Egregore, heteronoetic coordination, and shared memory.",
     ogImage: "/og/shared-minds.png",

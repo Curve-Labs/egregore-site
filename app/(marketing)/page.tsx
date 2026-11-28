@@ -165,14 +165,23 @@ export default function HomePage() {
         <section className="mkt-closing">
           <h2>Try it now</h2>
           <p>
-            <strong>Draw the magic circle.</strong> One command. Egregore becomes your team&apos;s
-            shared brain.
+            <strong>Draw the magic circle.</strong> One command. Egregore becomes your shared brain.
           </p>
 
           <div className="mkt-circle-stage">
             <div className="mkt-circle-aura" aria-hidden="true" />
-            <div className="mkt-circle-ring" aria-hidden="true" />
-            <div className="mkt-circle-plate" aria-hidden="true" />
+            <div className="mkt-circle-video-wrap" aria-hidden="true">
+              <video
+                className="mkt-circle-video"
+                src="/plates/magic-circle-loop.mp4"
+                autoPlay
+                loop
+                muted
+                playsInline
+              />
+              <div className="mkt-circle-tint" />
+            </div>
+            <div className="mkt-circle-plate-fallback" aria-hidden="true" />
             <div className="mkt-circle-cta">
               <CopyCommandPill />
             </div>
