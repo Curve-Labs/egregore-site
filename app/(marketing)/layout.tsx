@@ -8,9 +8,9 @@ const SITE_URL = "https://egregore.xyz";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Egregore — Persistent Shared Memory for Claude Code, Codex & Pi",
+  title: "Egregore — Towards shared minds",
   description:
-    "Context gardening and durable, Git-backed shared memory for Claude Code, Codex, and Pi. Turn daily human-AI work into compounding memory across sessions and teams.",
+    "AI-native collaboration is here. Turn the traces of your team's work into persistent collective cognition.",
   keywords: [
     "Egregore",
     "Claude Code memory",
@@ -39,12 +39,12 @@ export const metadata: Metadata = {
     type: "website",
     url: SITE_URL,
     siteName: "Egregore",
-    title: "Egregore — Persistent Shared Memory for Claude Code, Codex & Pi",
+    title: "Egregore — Towards shared minds",
     description:
-      "Context gardening and durable, Git-backed shared memory across sessions, tools, and teams.",
+      "AI-native collaboration is here. Turn the traces of your team's work into persistent collective cognition.",
     images: [
       {
-        url: "/og-image.png",
+        url: "/og/egregore-sovereign.png",
         width: 1200,
         height: 630,
         alt: "Egregore — Towards shared minds",
@@ -53,10 +53,10 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Egregore — Persistent Shared Memory for Claude Code, Codex & Pi",
+    title: "Egregore — Towards shared minds",
     description:
-      "Context gardening and durable, Git-backed shared memory for Claude Code, Codex, and Pi.",
-    images: ["/og-image.png"],
+      "AI-native collaboration is here. Turn the traces of your team's work into persistent collective cognition.",
+    images: ["/og/egregore-sovereign.png"],
   },
 };
 
