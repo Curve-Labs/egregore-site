@@ -33,14 +33,14 @@ export const metadata: Metadata = {
     title: "Research — Egregore",
     description:
       "Self-contained essays on context gardening, cognitive entropy, sentience mechanisms, and shared minds.",
-    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Egregore Research" }],
+    images: [{ url: "/og/egregore-sovereign.png", width: 1200, height: 630, alt: "Egregore Research" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Research — Egregore",
     description:
       "Self-contained essays on context gardening, cognitive entropy, sentience mechanisms, and shared minds.",
-    images: ["/og-image.png"],
+    images: ["/og/egregore-sovereign.png"],
   },
 };
 

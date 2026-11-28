@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     title: "Pricing — Egregore",
     description:
       "Start with open-source Egregore. Add connected organizational memory when your team's work needs a shared, durable home.",
-    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Egregore Pricing" }],
+    images: [{ url: "/og/egregore-sovereign.png", width: 1200, height: 630, alt: "Egregore Pricing" }],
   },
 };
 
