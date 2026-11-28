@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import "../globals.css";
+import { ThemeScript } from "@/components/sovereign/ThemeScript";
+import "../sovereign.css";
+import "@/components/marketing/marketing.css";
 
 const SITE_URL = "https://egregore.xyz";
 
@@ -93,16 +95,19 @@ export default function MarketingLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      data-theme="ledger"
+      data-theme-pair="sovereign"
+      data-theme-mode="auto"
+      suppressHydrationWarning
+    >
       <head>
+        <ThemeScript />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,200..600;1,9..144,200..500&family=Hanken+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
           rel="stylesheet"
         />
         <script
@@ -110,12 +115,16 @@ export default function MarketingLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_JSON_LD) }}
         />
       </head>
-      <body>
+      <body className="eg-marketing-body">
         {children}
         <Script src="https://scripts.simpleanalyticscdn.com/latest.js" strategy="afterInteractive" />
         <noscript>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="https://queue.simpleanalyticscdn.com/noscript.gif" alt="" referrerPolicy="no-referrer-when-downgrade" />
+          <img
+            src="https://queue.simpleanalyticscdn.com/noscript.gif"
+            alt=""
+            referrerPolicy="no-referrer-when-downgrade"
+          />
         </noscript>
       </body>
     </html>

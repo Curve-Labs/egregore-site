@@ -1,0 +1,697 @@
+/* Sovereign Marketing Surface — 100% role tokens from sovereign.css, zero hardcoded hex */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body.eg-marketing-body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.65;
+  min-height: 100vh;
+  transition: background 0.35s var(--ease), color 0.35s var(--ease);
+}
+
+::selection {
+  background: var(--t1-bg);
+  color: var(--ink);
+}
+
+/* ── Sticky Sovereign Header ── */
+.mkt-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: color-mix(in srgb, var(--paper) 86%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.mkt-header-inner {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0.9rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.mkt-brand {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.mkt-brand img {
+  height: 26px;
+  width: auto;
+  display: block;
+}
+
+.mkt-logo-dark { display: none !important; }
+[data-theme="bedrock"] .mkt-logo-light { display: none !important; }
+[data-theme="bedrock"] .mkt-logo-dark { display: block !important; }
+
+.mkt-nav {
+  display: flex;
+  align-items: center;
+  gap: 1.35rem;
+}
+
+.mkt-nav a {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  color: var(--ink-soft);
+  text-decoration: none;
+  transition: color 0.2s var(--ease);
+}
+
+.mkt-nav a:hover,
+.mkt-nav a.is-active {
+  color: var(--ink);
+}
+
+.eg-theme-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  padding: 0.28rem 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease), color 0.2s var(--ease), background 0.2s var(--ease);
+}
+
+.eg-theme-btn:hover {
+  border-color: var(--t1);
+  color: var(--ink);
+  background: var(--card);
+}
+
+.eg-theme-btn:focus-visible {
+  outline: 2px solid var(--t2);
+  outline-offset: 2px;
+}
+
+/* ── Hero ── */
+.mkt-hero {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.mkt-hero-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.mkt-hero-inner {
+  position: relative;
+  z-index: 2;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: clamp(5rem, 13vh, 8.25rem) 1.5rem clamp(4.5rem, 11vh, 7.25rem);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.mkt-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--t1);
+  margin-bottom: 1.5rem;
+}
+
+.mkt-kicker-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--t1);
+}
+
+.mkt-hero h1 {
+  font-family: var(--serif);
+  font-size: clamp(2.85rem, 6.8vw, 4.5rem);
+  font-weight: 300;
+  font-variation-settings: "opsz" 72, "SOFT" 35;
+  line-height: 1.06;
+  letter-spacing: -0.032em;
+  color: var(--ink);
+  margin-bottom: 1.5rem;
+}
+
+.mkt-hero-sub {
+  font-family: var(--serif);
+  font-size: clamp(1.08rem, 2vw, 1.24rem);
+  font-weight: 280;
+  font-variation-settings: "opsz" 36, "SOFT" 20;
+  line-height: 1.65;
+  color: var(--ink-soft);
+  max-width: 560px;
+  margin-bottom: 2.5rem;
+}
+
+/* Install CTA Pill */
+.mkt-cta-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.15rem;
+}
+
+.mkt-install-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0.95rem 1.45rem;
+  font-family: var(--mono);
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease), transform 0.15s var(--ease), background 0.2s var(--ease);
+}
+
+.mkt-install-pill:hover {
+  border-color: var(--t1);
+  transform: translateY(-1px);
+}
+
+.mkt-install-pill:active {
+  transform: translateY(0);
+}
+
+.mkt-install-pill:focus-visible {
+  outline: 2px solid var(--t2);
+  outline-offset: 2px;
+}
+
+.mkt-install-npx {
+  color: var(--t1);
+  font-weight: 500;
+}
+
+.mkt-install-status {
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  padding-left: 0.7rem;
+  border-left: 1px solid var(--line-soft);
+}
+
+.mkt-install-pill.is-copied .mkt-install-status {
+  color: var(--t1);
+}
+
+.mkt-hero-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1.35rem;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.mkt-hero-links a {
+  color: var(--ink-soft);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--line);
+  padding-bottom: 1px;
+  transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.mkt-hero-links a:hover {
+  color: var(--t1);
+  border-bottom-color: var(--t1);
+}
+
+/* ── Shared Container & Section Rhythm ── */
+.mkt-section {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: clamp(4rem, 9vh, 6rem) 1.5rem;
+}
+
+.mkt-section-tight {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: clamp(3rem, 7vh, 4.75rem) 1.5rem;
+}
+
+.mkt-rule {
+  border: 0;
+  height: 1px;
+  background: var(--line-soft);
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.mkt-section-head {
+  max-width: 620px;
+  margin-bottom: 2.75rem;
+}
+
+.mkt-section-kicker {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--t1);
+  margin-bottom: 0.75rem;
+}
+
+.mkt-section-head h2 {
+  font-family: var(--serif);
+  font-size: clamp(1.85rem, 3.6vw, 2.5rem);
+  font-weight: 320;
+  font-variation-settings: "opsz" 48, "SOFT" 30;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  margin-bottom: 0.85rem;
+}
+
+.mkt-section-head p {
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  font-weight: 280;
+  line-height: 1.68;
+  color: var(--ink-soft);
+}
+
+/* ── Three Pillars ── */
+.mkt-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.mkt-pillar {
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  padding: 1.85rem 1.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  transition: border-color 0.25s var(--ease), background 0.35s var(--ease);
+}
+
+.mkt-pillar:hover {
+  border-color: var(--line);
+}
+
+.mkt-pillar-glyph {
+  width: 38px;
+  height: 38px;
+  color: var(--t1);
+}
+
+.mkt-pillar h3 {
+  font-family: var(--serif);
+  font-size: 1.32rem;
+  font-weight: 360;
+  letter-spacing: -0.018em;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.mkt-pillar p {
+  font-family: var(--sans);
+  font-size: 0.92rem;
+  line-height: 1.62;
+  color: var(--ink-soft);
+}
+
+/* ── Interactive Command Workbench ── */
+.mkt-workbench {
+  display: grid;
+  grid-template-columns: minmax(250px, 310px) minmax(0, 1fr);
+  gap: 1.75rem;
+  align-items: start;
+}
+
+.mkt-cmd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mkt-cmd-tab {
+  appearance: none;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 0.95rem 1.1rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.mkt-cmd-tab:hover {
+  background: color-mix(in srgb, var(--card) 65%, transparent);
+  border-color: var(--line-soft);
+}
+
+.mkt-cmd-tab.is-active {
+  background: var(--card);
+  border-color: var(--line);
+  box-shadow: var(--shadow);
+}
+
+.mkt-cmd-tab:focus-visible {
+  outline: 2px solid var(--t2);
+  outline-offset: 2px;
+}
+
+.mkt-cmd-name {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t1);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.mkt-cmd-pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  display: inline-block;
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.mkt-cmd-tab.is-active .mkt-cmd-pip {
+  background: var(--t1);
+  border-color: var(--t1);
+}
+
+.mkt-cmd-title {
+  font-family: var(--serif);
+  font-size: 1.04rem;
+  font-weight: 380;
+  color: var(--ink);
+}
+
+.mkt-cmd-desc {
+  font-family: var(--sans);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+/* Sovereign Terminal Surface */
+.mkt-terminal {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+.mkt-term-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.72rem 1.1rem;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--paper-2);
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.mkt-term-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mkt-term-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.mkt-term-body {
+  padding: 1.5rem 1.55rem 1.75rem;
+  font-family: var(--mono);
+  font-size: 12.8px;
+  line-height: 1.72;
+  color: var(--ink);
+  min-height: 330px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.mkt-term-prompt {
+  color: var(--t1);
+  font-weight: 500;
+}
+
+.mkt-term-dim {
+  color: var(--ink-faint);
+}
+
+.mkt-term-soft {
+  color: var(--ink-soft);
+}
+
+.mkt-term-accent {
+  color: var(--t1);
+}
+
+.mkt-term-note {
+  color: var(--t2);
+}
+
+.mkt-term-warn {
+  color: var(--t4);
+}
+
+.mkt-term-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 1.1rem;
+  border-top: 1px solid var(--line-soft);
+  background: color-mix(in srgb, var(--paper-2) 55%, var(--card));
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+/* ── From the Lab (Publication Graph Strip) ── */
+.mkt-research-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.mkt-essay-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  padding: 1.85rem 1.85rem;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.22s var(--ease), transform 0.22s var(--ease), box-shadow 0.22s var(--ease);
+}
+
+.mkt-essay-card:hover {
+  border-color: var(--t1);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.mkt-essay-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--t1);
+  margin-bottom: 0.75rem;
+}
+
+.mkt-essay-card h3 {
+  font-family: var(--serif);
+  font-size: 1.55rem;
+  font-weight: 340;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin-bottom: 0.8rem;
+}
+
+.mkt-essay-card p {
+  font-family: var(--serif);
+  font-size: 0.98rem;
+  font-weight: 280;
+  line-height: 1.66;
+  color: var(--ink-soft);
+  margin-bottom: 1.35rem;
+}
+
+.mkt-essay-foot {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink-faint);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mkt-graph-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  padding: 0.95rem 1.25rem;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink-faint);
+}
+
+.mkt-graph-strip a {
+  color: var(--t1);
+  text-decoration: none;
+}
+
+.mkt-graph-strip a:hover {
+  text-decoration: underline;
+}
+
+/* ── Closing CTA & Footer ── */
+.mkt-closing {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: clamp(4rem, 9vh, 6.25rem) 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.mkt-closing h2 {
+  font-family: var(--serif);
+  font-size: clamp(2rem, 4.4vw, 3rem);
+  font-weight: 300;
+  font-variation-settings: "opsz" 72, "SOFT" 35;
+  line-height: 1.12;
+  letter-spacing: -0.028em;
+  color: var(--ink);
+  margin-bottom: 1rem;
+}
+
+.mkt-closing p {
+  font-family: var(--serif);
+  font-size: 1.06rem;
+  font-weight: 280;
+  line-height: 1.65;
+  color: var(--ink-soft);
+  margin-bottom: 2.1rem;
+}
+
+.mkt-footer {
+  border-top: 1px solid var(--line-soft);
+  padding: 2rem 1.5rem 2.75rem;
+}
+
+.mkt-footer-inner {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.mkt-footer-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+}
+
+.mkt-footer a {
+  color: var(--ink-soft);
+  text-decoration: none;
+  transition: color 0.2s var(--ease);
+}
+
+.mkt-footer a:hover {
+  color: var(--t1);
+}
+
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .mkt-pillars { grid-template-columns: 1fr; }
+  .mkt-workbench { grid-template-columns: 1fr; }
+  .mkt-cmd-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+  .mkt-cmd-desc { display: none; }
+  .mkt-research-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .mkt-header-inner { padding: 0.75rem 1.1rem; }
+  .mkt-nav { gap: 0.85rem; }
+  .mkt-nav .mkt-nav-hide-sm { display: none; }
+  .mkt-install-pill { font-size: 13px; padding: 0.8rem 1.05rem; width: 100%; justify-content: space-between; }
+  .mkt-term-body { font-size: 11.5px; padding: 1.15rem; min-height: 270px; }
+}
