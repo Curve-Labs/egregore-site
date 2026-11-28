@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { FORTHCOMING_ESSAYS, PUBLISHED_ESSAYS } from "@/lib/publications";
 import { SiteHeader } from "@/components/marketing/SiteHeader";
-import { HeroFieldCanvas } from "@/components/marketing/HeroFieldCanvas";
 import { CopyCommandPill } from "@/components/marketing/CopyCommandPill";
 import { CommandShowcase } from "@/components/marketing/CommandShowcase";
+
+const ESSAY_PLATES: Record<string, string> = {
+  "context-gardening": "/plates/context-gardening.png",
+  "towards-shared-minds": "/plates/shared-minds.png",
+};
 
 export default function HomePage() {
   return (
@@ -11,9 +15,10 @@ export default function HomePage() {
       <SiteHeader active="home" />
 
       <main>
-        {/* Hero */}
+        {/* Hero with Antique Copperplate Crags & Desire Path */}
         <section className="mkt-hero">
-          <HeroFieldCanvas />
+          <div className="mkt-hero-crags" aria-hidden="true" />
+          <div className="mkt-hero-veil" aria-hidden="true" />
           <div className="mkt-hero-inner">
             <h1>Towards shared minds</h1>
 
@@ -32,16 +37,18 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Value Propositions */}
+        {/* Value Propositions with Renaissance Woodcut Engravings */}
         <section className="mkt-section" aria-label="Core capabilities">
           <div className="mkt-pillars">
             <article className="mkt-pillar">
-              <svg className="mkt-pillar-glyph" viewBox="0 0 38 38" fill="none" aria-hidden="true">
-                <circle cx="19" cy="19" r="15" stroke="currentColor" strokeWidth="1.2" opacity="0.35" />
-                <circle cx="19" cy="19" r="8" stroke="currentColor" strokeWidth="1.2" opacity="0.65" />
-                <circle cx="19" cy="19" r="3" fill="currentColor" />
-                <line x1="19" y1="4" x2="19" y2="11" stroke="currentColor" strokeWidth="1.2" strokeDasharray="2 2" />
-              </svg>
+              <span
+                className="eg-plate mkt-pillar-plate"
+                aria-hidden="true"
+                style={{
+                  WebkitMaskImage: 'url("/plates/icon-organize.png")',
+                  maskImage: 'url("/plates/icon-organize.png")',
+                }}
+              />
               <h3>Organizational cognition</h3>
               <p>
                 Every session leaves a trace. Decisions, patterns, and handoffs structured and ready
@@ -51,13 +58,14 @@ export default function HomePage() {
             </article>
 
             <article className="mkt-pillar">
-              <svg className="mkt-pillar-glyph" viewBox="0 0 38 38" fill="none" aria-hidden="true">
-                <circle cx="10" cy="12" r="3.5" stroke="currentColor" strokeWidth="1.3" />
-                <circle cx="28" cy="12" r="3.5" stroke="currentColor" strokeWidth="1.3" />
-                <circle cx="19" cy="27" r="4" fill="currentColor" />
-                <path d="M12.5 14.5 L17 23.5 M25.5 14.5 L21 23.5" stroke="currentColor" strokeWidth="1.2" opacity="0.65" />
-                <path d="M13.5 12 H24.5" stroke="currentColor" strokeWidth="1.1" strokeDasharray="2 3" opacity="0.5" />
-              </svg>
+              <span
+                className="eg-plate mkt-pillar-plate"
+                aria-hidden="true"
+                style={{
+                  WebkitMaskImage: 'url("/plates/icon-multi.png")',
+                  maskImage: 'url("/plates/icon-multi.png")',
+                }}
+              />
               <h3>Multi-agent continuity</h3>
               <p>
                 Human-AI pairs communicating across a rich, shared context space. Handoffs carry not
@@ -67,12 +75,14 @@ export default function HomePage() {
             </article>
 
             <article className="mkt-pillar">
-              <svg className="mkt-pillar-glyph" viewBox="0 0 38 38" fill="none" aria-hidden="true">
-                <circle cx="19" cy="19" r="12" stroke="currentColor" strokeWidth="1.2" strokeDasharray="3 3" opacity="0.7" />
-                <circle cx="9" cy="11" r="2.2" fill="currentColor" />
-                <circle cx="30" cy="25" r="2.2" fill="currentColor" />
-                <path d="M10.5 12.2 Q19 16 28.5 23.8" stroke="currentColor" strokeWidth="1.3" />
-              </svg>
+              <span
+                className="eg-plate mkt-pillar-plate"
+                aria-hidden="true"
+                style={{
+                  WebkitMaskImage: 'url("/plates/icon-deep.png")',
+                  maskImage: 'url("/plates/icon-deep.png")',
+                }}
+              />
               <h3>Deep pattern recognition</h3>
               <p>
                 Your organization generates more signal than anyone can track. Deep pattern
@@ -85,7 +95,7 @@ export default function HomePage() {
 
         <hr className="mkt-rule" />
 
-        {/* Interactive Command Workbench */}
+        {/* Interactive Streaming Command Workbench */}
         <section className="mkt-section" aria-labelledby="commands-heading">
           <div className="mkt-section-head">
             <div className="mkt-section-kicker">Features</div>
@@ -105,22 +115,39 @@ export default function HomePage() {
           </div>
 
           <div className="mkt-research-grid">
-            {PUBLISHED_ESSAYS.map((essay) => (
-              <Link key={essay.slug} href={essay.href!} className="mkt-essay-card">
-                <div>
-                  <div className="mkt-essay-meta">
-                    {essay.displayDate}
-                    {essay.readingTime ? ` \u00B7 ${essay.readingTime}` : ""}
+            {PUBLISHED_ESSAYS.map((essay) => {
+              const plate = ESSAY_PLATES[essay.slug];
+              return (
+                <Link key={essay.slug} href={essay.href!} className="mkt-essay-card">
+                  <div>
+                    <div className="mkt-essay-card-head">
+                      <div>
+                        <div className="mkt-essay-meta">
+                          {essay.displayDate}
+                          {essay.readingTime ? ` \u00B7 ${essay.readingTime}` : ""}
+                        </div>
+                        <h3>{essay.title}</h3>
+                      </div>
+                      {plate && (
+                        <span
+                          className="eg-plate mkt-essay-emblem"
+                          aria-hidden="true"
+                          style={{
+                            WebkitMaskImage: `url("${plate}")`,
+                            maskImage: `url("${plate}")`,
+                          }}
+                        />
+                      )}
+                    </div>
+                    <p>{essay.summary}</p>
                   </div>
-                  <h3>{essay.title}</h3>
-                  <p>{essay.summary}</p>
-                </div>
-                <div className="mkt-essay-foot">
-                  <span>{essay.author}</span>
-                  <span>Read essay &rarr;</span>
-                </div>
-              </Link>
-            ))}
+                  <div className="mkt-essay-foot">
+                    <span>{essay.author}</span>
+                    <span>Read essay &rarr;</span>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
 
           <div className="mkt-graph-strip">
@@ -134,20 +161,30 @@ export default function HomePage() {
 
         <hr className="mkt-rule" />
 
-        {/* Closing CTA */}
+        {/* Closing Magic Circle Wizardcraft Banner */}
         <section className="mkt-closing">
           <h2>Try it now</h2>
           <p>
             <strong>Draw the magic circle.</strong> One command. Egregore becomes your team&apos;s
             shared brain.
           </p>
-          <CopyCommandPill />
+
+          <div className="mkt-circle-stage">
+            <div className="mkt-circle-aura" aria-hidden="true" />
+            <div className="mkt-circle-ring" aria-hidden="true" />
+            <div className="mkt-circle-plate" aria-hidden="true" />
+            <div className="mkt-circle-cta">
+              <CopyCommandPill />
+            </div>
+          </div>
         </section>
       </main>
 
       <footer className="mkt-footer">
         <div className="mkt-footer-inner">
-          <span>For enterprise inquiries &mdash; <a href="mailto:info@egregore.xyz">info@egregore.xyz</a></span>
+          <span>
+            For enterprise inquiries &mdash; <a href="mailto:info@egregore.xyz">info@egregore.xyz</a>
+          </span>
           <div className="mkt-footer-links">
             <Link href="/research">research</Link>
             <Link href="/docs">docs</Link>

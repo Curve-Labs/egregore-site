@@ -88,6 +88,7 @@ export default function PricingPage() {
       <SiteHeader active="pricing" />
 
       <main className="pricing-page">
+        <div className="pricing-wizard-plate" aria-hidden="true" />
         <header className="pricing-intro">
           <div className="mkt-section-kicker">Plans</div>
           <h1>Start open. Grow into hosted continuity.</h1>

@@ -1,8 +1,33 @@
 /* Sovereign Pricing Surface — 100% role tokens, zero hardcoded hex, zero side stripes */
 .pricing-page {
+  position: relative;
   max-width: 1080px;
   margin: 0 auto;
   padding: clamp(3.5rem, 8vh, 5.5rem) 1.5rem 5rem;
+  overflow: hidden;
+}
+
+.pricing-wizard-plate {
+  position: absolute;
+  top: 2rem;
+  right: 1.5rem;
+  width: 240px;
+  height: 248px;
+  background-color: var(--ink-faint);
+  opacity: 0.16;
+  -webkit-mask-image: url("/plates/wizard-summon.png");
+  mask-image: url("/plates/wizard-summon.png");
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .pricing-wizard-plate { display: none; }
 }
 
 .pricing-intro {
