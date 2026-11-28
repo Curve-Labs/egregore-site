@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/sovereign/ThemeToggle";
 
-export function SiteHeader({ active }: { active?: "home" | "pricing" }) {
+export function SiteHeader({ active }: { active?: "home" }) {
   return (
     <header className="mkt-header">
       <div className="mkt-header-inner">
@@ -15,9 +15,6 @@ export function SiteHeader({ active }: { active?: "home" | "pricing" }) {
         <nav className="mkt-nav" aria-label="Primary">
           <Link href="/research">research</Link>
           <Link href="/docs">docs</Link>
-          <Link href="/pricing" className={active === "pricing" ? "is-active" : undefined}>
-            pricing
-          </Link>
           <a
             href="https://github.com/egregore-labs/egregore"
             target="_blank"

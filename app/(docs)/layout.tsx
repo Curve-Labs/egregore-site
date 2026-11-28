@@ -51,7 +51,9 @@ export default function DocsRootLayout({
       suppressHydrationWarning
     >
       <body className="flex flex-col min-h-screen">
-        <RootProvider>{children}</RootProvider>
+        <RootProvider theme={{ defaultTheme: "system", enableSystem: true }}>
+          {children}
+        </RootProvider>
         <Script src="https://scripts.simpleanalyticscdn.com/latest.js" strategy="afterInteractive" />
         <noscript>
           {/* eslint-disable-next-line @next/next/no-img-element */}

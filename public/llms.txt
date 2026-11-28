@@ -25,7 +25,6 @@ Egregore is an open-source environment shaped around the physics of context gard
 - [Memory Architecture](https://egregore.xyz/docs/concepts/memory)
 - [Handoffs](https://egregore.xyz/docs/concepts/handoffs)
 - [Git Workflow](https://egregore.xyz/docs/concepts/git-workflow)
-- [Pricing](https://egregore.xyz/pricing)
 
 ## Full Context
 
