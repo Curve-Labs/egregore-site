@@ -169,19 +169,21 @@ export default function HomePage() {
           </p>
 
           <div className="mkt-circle-stage">
-            <div className="mkt-circle-aura" aria-hidden="true" />
-            <div className="mkt-circle-video-wrap" aria-hidden="true">
-              <video
-                className="mkt-circle-video"
-                src="/plates/magic-circle-loop.mp4"
-                autoPlay
-                loop
-                muted
-                playsInline
-              />
-              <div className="mkt-circle-tint" />
+            <div className="mkt-circle-visual">
+              <div className="mkt-circle-aura" aria-hidden="true" />
+              <div className="mkt-circle-video-wrap" aria-hidden="true">
+                <video
+                  className="mkt-circle-video"
+                  src="/plates/magic-circle-loop.mp4"
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                />
+                <div className="mkt-circle-tint" />
+              </div>
+              <div className="mkt-circle-plate-fallback" aria-hidden="true" />
             </div>
-            <div className="mkt-circle-plate-fallback" aria-hidden="true" />
             <div className="mkt-circle-cta">
               <CopyCommandPill />
             </div>
