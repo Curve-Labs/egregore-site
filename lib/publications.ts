@@ -39,7 +39,7 @@ export const PUBLICATIONS: PublicationNode[] = [
       "A slower craft for thinking alongside intelligent machines — tending memory as a living metabolism of traces, pruning, and unforeseen adjacency rather than packing windows in advance.",
     description:
       "Context gardening is a practice of organic capture, accumulation, distillation, and sense-making — an alternative to top-down context engineering for single-player and shared AI work.",
-    ogImage: "/og-image.png",
+    ogImage: "/og/context-gardening.png",
     keywords: [
       "context gardening",
       "context engineering",
