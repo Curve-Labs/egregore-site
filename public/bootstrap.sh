@@ -26,6 +26,7 @@ MODE_DRY_RUN=0
 ASSUME_YES=0
 FORCE_DISK=0
 SKIP_AUTH=0
+VERBOSE=0
 WITH_REX=""            # "" = ask/default, "1" = install, "0" = skip
 CLAUDE_VIA="native"    # "native" (auto-updates) or "brew" (cask)
 HARNESSES_ARG=""       # comma-separated: claude,codex,agy,pi,none,all
@@ -34,10 +35,17 @@ CREATE_NEW=0           # --new (launch create-egregore --open)
 WORKSPACE_DIR="${HOME}/dev"
 
 SUDO_KEEPALIVE_PID=""
+ACTIVE_SPINNER_PID=""
+LOG_FILE="/tmp/egregore-bootstrap-$(date +%Y%m%d-%H%M%S).log"
+STEP_TMP_DIR=""
+START_EPOCH="$(date +%s)"
 
-# ── Output Helpers ─────────────────────────────────────────────────
+# ── Palette & TUI Primitives ───────────────────────────────────────
 
-if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+IS_TTY=0
+if [ -t 1 ]; then IS_TTY=1; fi
+
+if [ "$IS_TTY" = "1" ] && [ -z "${NO_COLOR:-}" ]; then
   C_RESET=$'\033[0m'
   C_BOLD=$'\033[1m'
   C_DIM=$'\033[2m'
@@ -45,24 +53,206 @@ if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
   C_GREEN=$'\033[32m'
   C_YELLOW=$'\033[33m'
   C_CYAN=$'\033[36m'
+  C_WHITE=$'\033[37m'
 else
-  C_RESET="" C_BOLD="" C_DIM="" C_RED="" C_GREEN="" C_YELLOW="" C_CYAN=""
+  C_RESET="" C_BOLD="" C_DIM="" C_RED="" C_GREEN="" C_YELLOW="" C_CYAN="" C_WHITE=""
 fi
 
-ok()   { printf '  %s✓%s %s\n' "$C_GREEN" "$C_RESET" "$*"; }
-warn() { printf '  %s⚠%s %s\n' "$C_YELLOW" "$C_RESET" "$*"; }
+RULE_70="──────────────────────────────────────────────────────────────────────"
+
+box_top() { printf '  %s┌%s┐%s\n' "$C_DIM" "$RULE_70" "$C_RESET"; }
+box_sep() { printf '  %s├%s┤%s\n' "$C_DIM" "$RULE_70" "$C_RESET"; }
+box_bot() { printf '  %s└%s┘%s\n' "$C_DIM" "$RULE_70" "$C_RESET"; }
+
+# Print a 72-char framed row with optional right-aligned subtle label.
+# Inner text width is 66 chars (2 spaces padding left & right).
+box_row() {
+  local left="${1:-}" right="${2:-}" left_style="${3:-}" right_style="${4:-$C_DIM}"
+  local l_len=${#left} r_len=${#right} pad=0
+  if [ -n "$right" ]; then
+    pad=$((66 - l_len - r_len))
+    [ "$pad" -lt 1 ] && pad=1
+    printf '  %s│%s  %s%s%s%*s%s%s%s  %s│%s\n' \
+      "$C_DIM" "$C_RESET" \
+      "$left_style" "$left" "$C_RESET" \
+      "$pad" "" \
+      "$right_style" "$right" "$C_RESET" \
+      "$C_DIM" "$C_RESET"
+  else
+    pad=$((66 - l_len))
+    [ "$pad" -lt 0 ] && pad=0
+    printf '  %s│%s  %s%s%s%*s  %s│%s\n' \
+      "$C_DIM" "$C_RESET" \
+      "$left_style" "$left" "$C_RESET" \
+      "$pad" "" \
+      "$C_DIM" "$C_RESET"
+  fi
+}
+
+section() {
+  printf '\n  %s%s%s\n' "$C_BOLD" "$1" "$C_RESET"
+}
+
+row_ok() {
+  local label="$1" detail="${2:-}"
+  if [ -n "$detail" ]; then
+    printf '    %s✓%s  %-22s %s%s%s\n' "$C_GREEN" "$C_RESET" "$label" "$C_DIM" "$detail" "$C_RESET"
+  else
+    printf '    %s✓%s  %s\n' "$C_GREEN" "$C_RESET" "$label"
+  fi
+}
+
+row_warn() {
+  local label="$1" detail="${2:-}"
+  if [ -n "$detail" ]; then
+    printf '    %s⚠%s  %-22s %s%s%s\n' "$C_YELLOW" "$C_RESET" "$label" "$C_DIM" "$detail" "$C_RESET"
+  else
+    printf '    %s⚠%s  %s\n' "$C_YELLOW" "$C_RESET" "$label"
+  fi
+}
+
+row_err() {
+  local label="$1" detail="${2:-}"
+  if [ -n "$detail" ]; then
+    printf '    %s✗%s  %-22s %s\n' "$C_RED" "$C_RESET" "$label" "$detail" >&2
+  else
+    printf '    %s✗%s  %s\n' "$C_RED" "$C_RESET" "$label" >&2
+  fi
+}
+
+row_info() {
+  local label="$1" detail="${2:-}"
+  if [ -n "$detail" ]; then
+    printf '    %s◦%s  %-22s %s%s%s\n' "$C_CYAN" "$C_RESET" "$label" "$C_DIM" "$detail" "$C_RESET"
+  else
+    printf '    %s◦%s  %s\n' "$C_CYAN" "$C_RESET" "$label"
+  fi
+}
+
 err()  { printf '  %s✗%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; }
-info() { printf '  %s◆%s %s\n' "$C_CYAN" "$C_RESET" "$*"; }
+warn() { printf '  %s⚠%s %s\n' "$C_YELLOW" "$C_RESET" "$*"; }
+info() { printf '  %s◦%s %s\n' "$C_CYAN" "$C_RESET" "$*"; }
 dim()  { printf '%s%s%s' "$C_DIM" "$*" "$C_RESET"; }
 bold() { printf '%s%s%s' "$C_BOLD" "$*" "$C_RESET"; }
-step() { printf '\n%s── %s ──%s\n' "$C_BOLD" "$*" "$C_RESET"; }
 
 cleanup() {
+  if [ -n "$ACTIVE_SPINNER_PID" ]; then
+    kill "$ACTIVE_SPINNER_PID" >/dev/null 2>&1 || true
+  fi
   if [ -n "$SUDO_KEEPALIVE_PID" ]; then
     kill "$SUDO_KEEPALIVE_PID" >/dev/null 2>&1 || true
   fi
+  if [ -n "$STEP_TMP_DIR" ] && [ -d "$STEP_TMP_DIR" ]; then
+    rm -rf "$STEP_TMP_DIR" >/dev/null 2>&1 || true
+  fi
+  if [ "$IS_TTY" = "1" ]; then
+    printf '\033[?25h' >/dev/null 2>&1 || true
+  fi
 }
 trap cleanup EXIT
+trap 'cleanup; exit 130' INT
+trap 'cleanup; exit 143' TERM
+
+# ── Dynamic Spinner Runner ─────────────────────────────────────────
+# Runs a shell command quietly with a smooth braille spinner, elapsed timer,
+# and subtle live progress whisper extracted from Homebrew/installer output.
+# Full output is always appended to $LOG_FILE for diagnostics if anything fails.
+
+extract_whisper() {
+  local file="$1" line=""
+  [ -s "$file" ] || return 0
+  line="$(tail -n 6 "$file" 2>/dev/null \
+    | grep -E '==> (Fetching|Downloading|Pouring|Installing|Upgrading|Linking|Adopting)|Cloning|Preparing|Downloaded' \
+    | tail -n 1 || true)"
+  case "$line" in
+    *"Downloading"*|*"Fetching"*) echo "downloading…" ;;
+    *"Pouring"*)                  echo "unpacking…" ;;
+    *"Linking"*)                  echo "linking…" ;;
+    *"Adopting"*)                 echo "linking app…" ;;
+    *"Upgrading"*)                echo "updating…" ;;
+    *"Installing"*)               echo "installing…" ;;
+    *"Cloning"*)                  echo "cloning…" ;;
+    *)                            echo "" ;;
+  esac
+}
+
+run_step() {
+  local label="$1" done_detail="$2"
+  shift 2
+
+  [ -n "$STEP_TMP_DIR" ] || STEP_TMP_DIR="$(mktemp -d)"
+  local step_log="${STEP_TMP_DIR}/step.log"
+  : > "$step_log"
+
+  printf '\n=== [%s] %s ===\n' "$(date +%H:%M:%S)" "$label" >> "$LOG_FILE"
+
+  local t0 t1 elapsed ec=0
+  t0="$(date +%s)"
+
+  if [ "$VERBOSE" = "1" ] || [ "$IS_TTY" = "0" ]; then
+    if [ "$IS_TTY" = "0" ]; then
+      printf '    ◦  %-22s working…\n' "$label"
+    fi
+    if "$@" >> "$step_log" 2>&1; then
+      ec=0
+    else
+      ec=$?
+    fi
+    cat "$step_log" >> "$LOG_FILE"
+    [ "$VERBOSE" = "1" ] && cat "$step_log"
+  else
+    "$@" > "$step_log" 2>&1 &
+    local cmd_pid=$!
+    ACTIVE_SPINNER_PID="$cmd_pid"
+
+    printf '\033[?25l'
+    local frames=('⠋' '⠙' '⠹' '⠸' '⠼' '⠴' '⠦' '⠧' '⠇' '⠏')
+    local i=0 whisper="" tick=0
+    while kill -0 "$cmd_pid" 2>/dev/null; do
+      t1="$(date +%s)"
+      elapsed=$((t1 - t0))
+      if [ $((tick % 5)) -eq 0 ]; then
+        whisper="$(extract_whisper "$step_log")"
+      fi
+      local status_text="${whisper:-working…}"
+      if [ "$elapsed" -ge 2 ]; then
+        status_text="${status_text} · ${elapsed}s"
+      fi
+      printf '\r\033[K    %s%s%s  %-22s %s%s%s' \
+        "$C_CYAN" "${frames[$((i % 10))]}" "$C_RESET" \
+        "$label" \
+        "$C_DIM" "$status_text" "$C_RESET"
+      i=$((i + 1))
+      tick=$((tick + 1))
+      sleep 0.1
+    done
+
+    wait "$cmd_pid" || ec=$?
+    ACTIVE_SPINNER_PID=""
+    printf '\r\033[K\033[?25h'
+    cat "$step_log" >> "$LOG_FILE"
+  fi
+
+  t1="$(date +%s)"
+  elapsed=$((t1 - t0))
+
+  if [ "$ec" -eq 0 ]; then
+    local suffix="$done_detail"
+    if [ "$elapsed" -ge 2 ]; then
+      suffix="${suffix:+$suffix · }${elapsed}s"
+    fi
+    row_ok "$label" "$suffix"
+    return 0
+  fi
+
+  row_err "$label" "did not complete (see $LOG_FILE)"
+  if [ -s "$step_log" ]; then
+    printf '\n' >&2
+    tail -n 10 "$step_log" | sed 's/^/      /' >&2
+    printf '\n' >&2
+  fi
+  return "$ec"
+}
 
 usage() {
   cat <<'EOF'
@@ -82,13 +272,14 @@ Options:
   --skip-auth              Skip interactive gh login and harness Auth Sprint prompts
   --check                  Read-only machine readiness report (no changes)
   --dry-run                Show exact install plan and Brewfile without running
+  --verbose                Show full package manager output instead of live progress
   --force-disk             Continue even if free disk space is below minimum
   -y, --yes                Accept defaults without interactive prompts
   -h, --help               Show this help
 
 Examples:
   # Brand-new MacBook Pro with full stack + org hydration:
-  bash bootstrap-macos.sh --all --org acme-org/egregore
+  curl -fsSL https://egregore.xyz/bootstrap | bash -s -- --all --org acme-org/egregore
 
   # Preview everything without modifying the machine:
   bash bootstrap-macos.sh --all --dry-run
@@ -102,19 +293,31 @@ to_lower() {
   printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
 }
 
+has_tty_input() {
+  [ -t 0 ] || [ -r /dev/tty ]
+}
+
 can_prompt() {
-  [ "$ASSUME_YES" = "0" ] && [ -t 0 ] && [ -t 1 ]
+  [ "$ASSUME_YES" = "0" ] && [ "$IS_TTY" = "1" ] && has_tty_input
+}
+
+read_tty() {
+  if [ -t 0 ]; then
+    read -r "$1" || true
+  elif [ -r /dev/tty ]; then
+    read -r "$1" < /dev/tty || true
+  fi
 }
 
 prompt_yn() {
-  local question="$1" default="${2:-y}" hint answer
+  local question="$1" default="${2:-y}" hint answer=""
   if [ "$default" = "y" ]; then hint="[Y/n]"; else hint="[y/N]"; fi
   if ! can_prompt; then
     [ "$default" = "y" ]
     return
   fi
-  printf '  %s %s ' "$question" "$hint"
-  read -r answer || answer=""
+  printf '    %s %s ' "$question" "$(dim "$hint")"
+  read_tty answer
   answer="${answer:-$default}"
   case "$(to_lower "$answer")" in
     y|yes) return 0 ;;
@@ -191,6 +394,10 @@ while [ "$#" -gt 0 ]; do
       MODE_DRY_RUN=1
       shift
       ;;
+    --verbose|-v)
+      VERBOSE=1
+      shift
+      ;;
     --force-disk)
       FORCE_DISK=1
       shift
@@ -226,16 +433,23 @@ fi
 ARCH="$(uname -m)"
 if [ "$ARCH" = "arm64" ]; then
   BREW_PREFIX="/opt/homebrew"
+  ARCH_LABEL="Apple Silicon"
 else
   BREW_PREFIX="/usr/local"
+  ARCH_LABEL="Intel"
 fi
 BREW_BIN="${BREW_PREFIX}/bin/brew"
 
-# Load Homebrew & ~/.local/bin into this shell if already installed so checks
-# see the real machine state even from a fresh Terminal before ~/.zprofile runs.
 activate_paths_in_shell() {
   if [ -x "$BREW_BIN" ]; then
     eval "$("$BREW_BIN" shellenv)"
+  fi
+  local py313_bin="${BREW_PREFIX}/opt/python@3.13/libexec/bin"
+  if [ -d "$py313_bin" ]; then
+    case ":${PATH}:" in
+      *":${py313_bin}:"*) ;;
+      *) export PATH="${py313_bin}:${PATH}" ;;
+    esac
   fi
   if [ -d "${HOME}/.local/bin" ]; then
     case ":${PATH}:" in
@@ -287,6 +501,19 @@ is_tcc_folder() {
   return 1
 }
 
+short_version() {
+  local tool="$1" out=""
+  case "$tool" in
+    git)     out="$(git --version 2>/dev/null | sed 's/^git version //')" ;;
+    gh)      out="$(gh --version 2>/dev/null | head -n 1 | awk '{print $3}')" ;;
+    jq)      out="$(jq --version 2>/dev/null | sed 's/^jq-//')" ;;
+    node)    out="$(node --version 2>/dev/null | sed 's/^v//')" ;;
+    python3) out="$(python_version_str)" ;;
+    brew)    out="$(brew --version 2>/dev/null | head -n 1 | awk '{print $2}')" ;;
+  esac
+  printf '%s' "$out"
+}
+
 # Parse normalized harness selections into boolean flags (Bash 3.2 safe).
 WANT_CLAUDE=0
 WANT_CODEX=0
@@ -301,24 +528,24 @@ resolve_harnesses() {
       return
     fi
     if can_prompt; then
-      echo
-      info "Which AI harnesses do you want installed?"
-      echo "    1) All four — Claude Code, Codex, Antigravity (agy), Pi  $(dim "(recommended for full Egregore)")"
-      echo "    2) Claude Code only"
-      echo "    3) Claude Code + Codex"
-      echo "    4) Custom comma-separated list (e.g. claude,codex,agy,pi)"
-      echo "    5) None (core Egregore dependencies only)"
-      printf '  Choose [1]: '
+      section "CHOOSE YOUR HARNESSES"
+      printf '    [1] All four — Claude Code, Codex, Antigravity, Pi  %s\n' "$(dim "(recommended)")"
+      printf '    [2] Claude Code only\n'
+      printf '    [3] Claude Code + Codex\n'
+      printf '    [4] Custom list (e.g. claude,codex,agy,pi)\n'
+      printf '    [5] Core dependencies only\n\n'
+      printf '    Pick %s: ' "$(dim "[1]")"
       local pick=""
-      read -r pick || pick=""
+      read_tty pick
       pick="${pick:-1}"
       case "$pick" in
         1) raw="claude,codex,agy,pi" ;;
         2) raw="claude" ;;
         3) raw="claude,codex" ;;
         4)
-          printf '  Harnesses (claude,codex,agy,pi): '
-          read -r raw || raw="claude"
+          printf '    Harnesses (claude,codex,agy,pi): '
+          read_tty raw
+          raw="${raw:-claude}"
           ;;
         5) raw="none" ;;
         *) raw="claude,codex,agy,pi" ;;
@@ -353,7 +580,8 @@ resolve_harnesses() {
 
   if [ -z "$WITH_REX" ] && [ "$MODE_CHECK" = "0" ]; then
     if can_prompt; then
-      if prompt_yn "Install Rex terminal multiplexer (brew cask rex-app)?" "y"; then
+      echo
+      if prompt_yn "Include Rex terminal multiplexer?" "y"; then
         WITH_REX="1"
       else
         WITH_REX="0"
@@ -364,127 +592,132 @@ resolve_harnesses() {
   fi
 }
 
-# ── Diagnostic Check Report (--check and post-install summary) ─────
+print_banner() {
+  local subtitle="${1:-Preparing this Mac for shared memory and your AI harnesses.}"
+  echo
+  box_top
+  box_row "EGREGORE" "macOS bootstrap" "$C_BOLD$C_CYAN" "$C_DIM"
+  box_row "$subtitle" "" "$C_DIM"
+  box_bot
+}
+
+# ── Diagnostic Check Report (--check and --dry-run) ────────────────
 
 print_machine_report() {
   local core_missing=0
-  local free_gb
+  local free_gb mac_ver
   free_gb="$(disk_free_gb)"
+  mac_ver="$(sw_vers -productVersion 2>/dev/null || echo unknown)"
 
-  step "Machine Readiness"
-  ok "macOS $(sw_vers -productVersion 2>/dev/null || echo unknown) (${ARCH})"
+  section "MACHINE"
+  row_ok "macOS" "${mac_ver} · ${ARCH_LABEL}"
   if [ "$free_gb" -lt "$MIN_DISK_GB" ]; then
-    err "Free disk space: ${free_gb} GB (need at least ${MIN_DISK_GB} GB)"
+    row_err "Disk space" "${free_gb} GB free (need at least ${MIN_DISK_GB} GB)"
     core_missing=1
   elif [ "$free_gb" -lt "$WARN_DISK_GB" ]; then
-    warn "Free disk space: ${free_gb} GB (${WARN_DISK_GB}+ GB recommended for harnesses + QMD models)"
+    row_warn "Disk space" "${free_gb} GB free (${WARN_DISK_GB}+ GB recommended)"
   else
-    ok "Free disk space: ${free_gb} GB"
+    row_ok "Disk space" "${free_gb} GB free"
   fi
 
   if xcode-select -p >/dev/null 2>&1; then
-    ok "Xcode Command Line Tools"
+    row_ok "Xcode CLT" "installed"
   else
-    err "Xcode Command Line Tools — missing"
+    row_err "Xcode CLT" "missing"
     core_missing=1
   fi
 
   if command -v brew >/dev/null 2>&1; then
-    ok "Homebrew — $(brew --version 2>/dev/null | head -n 1)"
+    local bv
+    bv="$(short_version brew)"
+    row_ok "Homebrew" "${bv:-installed}"
   else
-    err "Homebrew — missing"
+    row_err "Homebrew" "missing"
     core_missing=1
   fi
 
-  # Core Egregore dependencies
+  section "CORE RUNTIME"
+  local tool tv
   for tool in git gh jq; do
     if command -v "$tool" >/dev/null 2>&1; then
-      local ver=""
-      case "$tool" in
-        git) ver="$(git --version 2>/dev/null | head -n 1)" ;;
-        gh)  ver="$(gh --version 2>/dev/null | head -n 1)" ;;
-        jq)  ver="$(jq --version 2>/dev/null | head -n 1)" ;;
-      esac
-      ok "${tool} — ${ver:-installed}"
+      tv="$(short_version "$tool")"
+      row_ok "$tool" "${tv:-installed}"
     else
-      err "${tool} — missing (brew install ${tool})"
+      row_err "$tool" "missing (brew install ${tool})"
       core_missing=1
     fi
   done
 
-  # Node >= 22
-  local nm
+  local nm nv
   nm="$(node_major)"
+  nv="$(short_version node)"
   if [ "$nm" -ge "$MIN_NODE_MAJOR" ]; then
-    ok "node — $(node --version 2>/dev/null) ($(command -v node))"
+    row_ok "node" "${nv} · $(command -v node)"
   elif [ "$nm" -gt 0 ]; then
-    warn "node — $(node --version 2>/dev/null) found; Node ${MIN_NODE_MAJOR}+ recommended (brew install node)"
+    row_warn "node" "${nv} (Node ${MIN_NODE_MAJOR}+ recommended)"
     core_missing=1
   else
-    err "node — missing (brew install node)"
+    row_err "node" "missing (brew install node)"
     core_missing=1
   fi
 
-  # Python >= 3.11 (catch Apple /usr/bin/python3 3.9 trap!)
   local py_ver py_path
   py_ver="$(python_version_str)"
   py_path="$(command -v python3 2>/dev/null || true)"
   if python_meets_min; then
-    ok "python3 — Python ${py_ver} (${py_path})"
+    row_ok "python3" "${py_ver} · ${py_path}"
   elif [ -n "$py_ver" ]; then
-    err "python3 — Python ${py_ver} at ${py_path} (Egregore Runtime requires Python 3.${MIN_PYTHON_MINOR}+; install brew install python@3.13)"
+    row_err "python3" "${py_ver} at ${py_path} (need Python 3.${MIN_PYTHON_MINOR}+)"
     core_missing=1
   else
-    err "python3 — missing (brew install python@3.13)"
+    row_err "python3" "missing (brew install python@3.13)"
     core_missing=1
   fi
 
-  # GitHub auth
   if command -v gh >/dev/null 2>&1 && gh auth token >/dev/null 2>&1; then
     local gh_user
-    gh_user="$(gh api user --jq '.login' 2>/dev/null || echo authenticated)"
-    ok "GitHub CLI auth — signed in as ${gh_user}"
+    gh_user="$(gh api user --jq '.login' 2>/dev/null || echo signed in)"
+    row_ok "GitHub auth" "signed in as ${gh_user}"
   elif command -v gh >/dev/null 2>&1; then
-    warn "GitHub CLI auth — not signed in (run: gh auth login)"
+    row_warn "GitHub auth" "not signed in yet (gh auth login)"
   fi
 
-  # Harnesses & Terminal
-  step "Harnesses & Terminal"
+  section "HARNESSES & TERMINAL"
   if command -v claude >/dev/null 2>&1; then
-    ok "Claude Code — $(command -v claude)"
+    row_ok "Claude Code" "$(command -v claude)"
   else
-    warn "Claude Code — not installed (curl -fsSL https://claude.ai/install.sh | bash)"
+    row_warn "Claude Code" "not installed"
   fi
   if command -v codex >/dev/null 2>&1; then
-    ok "Codex — $(command -v codex)"
+    row_ok "Codex" "$(command -v codex)"
   else
-    warn "Codex — not installed (brew install --cask codex)"
+    row_warn "Codex" "not installed"
   fi
   if command -v agy >/dev/null 2>&1; then
-    ok "Antigravity (agy) — $(command -v agy)"
+    row_ok "Antigravity (agy)" "$(command -v agy)"
   else
-    warn "Antigravity (agy) — not installed (brew install --cask antigravity-cli)"
+    row_warn "Antigravity (agy)" "not installed"
   fi
   if command -v pi >/dev/null 2>&1; then
-    ok "Pi — $(command -v pi)"
+    row_ok "Pi" "$(command -v pi)"
   else
-    warn "Pi — not installed (brew install pi-coding-agent)"
+    row_warn "Pi" "not installed"
   fi
   if command -v rex >/dev/null 2>&1 || [ -d "/Applications/Rex.app" ]; then
-    ok "Rex — $(command -v rex 2>/dev/null || echo '/Applications/Rex.app')"
+    row_ok "Rex terminal" "$(command -v rex 2>/dev/null || echo '/Applications/Rex.app')"
   else
-    warn "Rex — not installed (brew install --cask rex-app)"
+    row_warn "Rex terminal" "not installed"
   fi
   if command -v egregore >/dev/null 2>&1; then
-    ok "egregore launcher — $(egregore --version 2>/dev/null || command -v egregore)"
+    row_ok "egregore launcher" "$(egregore --version 2>/dev/null || command -v egregore)"
   else
-    info "egregore launcher — installed automatically by create-egregore"
+    row_info "egregore launcher" "installed automatically during workspace setup"
   fi
 
   return "$core_missing"
 }
 
-# ── Generate Declarative Brewfile ──────────────────────────────────
+# ── Declarative Brewfile (used for --dry-run transparency) ─────────
 
 build_brewfile() {
   cat <<'EOF'
@@ -513,40 +746,38 @@ EOF
   fi
 }
 
-# ── Install Steps ──────────────────────────────────────────────────
+# ── Install Helpers ────────────────────────────────────────────────
 
-ensure_sudo_once() {
-  # Only prompt if something ahead may need admin privileges.
-  local needs_sudo=0
-  xcode-select -p >/dev/null 2>&1 || needs_sudo=1
-  command -v brew >/dev/null 2>&1 || needs_sudo=1
-  [ "$WANT_CODEX" = "1" ] || [ "$WANT_AGY" = "1" ] || [ "$WITH_REX" = "1" ] && needs_sudo=1
-  [ "$WANT_CLAUDE" = "1" ] && [ "$CLAUDE_VIA" = "brew" ] && needs_sudo=1
-
-  if [ "$needs_sudo" = "1" ]; then
-    step "Administrator Authorization"
-    info "Asking for your macOS password once upfront so Homebrew and casks run uninterrupted."
-    sudo -v
-    (
-      while true; do
-        sudo -n true
-        sleep 50
-        kill -0 "$$" 2>/dev/null || exit 0
-      done
-    ) >/dev/null 2>&1 &
-    SUDO_KEEPALIVE_PID=$!
-    ok "Admin session cached for this install"
-  fi
+anything_needs_sudo() {
+  xcode-select -p >/dev/null 2>&1 || return 0
+  command -v brew >/dev/null 2>&1 || return 0
+  if [ "$WANT_CODEX" = "1" ] && ! command -v codex >/dev/null 2>&1; then return 0; fi
+  if [ "$WANT_AGY" = "1" ] && ! command -v agy >/dev/null 2>&1; then return 0; fi
+  if [ "$WANT_CLAUDE" = "1" ] && [ "$CLAUDE_VIA" = "brew" ] && ! command -v claude >/dev/null 2>&1; then return 0; fi
+  if [ "$WITH_REX" = "1" ] && ! command -v rex >/dev/null 2>&1 && [ ! -d "/Applications/Rex.app" ]; then return 0; fi
+  return 1
 }
 
-ensure_xcode_clt() {
-  step "Xcode Command Line Tools"
-  if xcode-select -p >/dev/null 2>&1; then
-    ok "Already installed"
+ensure_sudo_once() {
+  if ! anything_needs_sudo; then
     return 0
   fi
+  section "AUTHORIZATION"
+  row_info "macOS password" "asked once upfront so the rest runs hands-free"
+  echo
+  sudo -v
+  (
+    while true; do
+      sudo -n true
+      sleep 50
+      kill -0 "$$" 2>/dev/null || exit 0
+    done
+  ) >/dev/null 2>&1 &
+  SUDO_KEEPALIVE_PID=$!
+  row_ok "Admin session" "ready for this install"
+}
 
-  info "Installing Xcode Command Line Tools non-interactively via softwareupdate..."
+install_xcode_clt_cmd() {
   local marker="/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress"
   touch "$marker"
   local label=""
@@ -562,85 +793,124 @@ ensure_xcode_clt() {
   fi
 
   if [ -n "$label" ]; then
-    info "Found Apple package: ${label}"
     softwareupdate -i "$label" --verbose
     rm -f "$marker"
-    ok "Xcode Command Line Tools installed"
-  else
-    rm -f "$marker"
-    warn "Apple softwareupdate catalog returned no CLT package — launching native installer dialog."
-    xcode-select --install || true
-    err "Finish the Apple Command Line Tools dialog, then re-run this same command."
-    exit 1
+    return 0
   fi
+  rm -f "$marker"
+  xcode-select --install >/dev/null 2>&1 || true
+  return 1
 }
 
-ensure_homebrew() {
-  step "Homebrew & Shell PATH"
-  if [ ! -x "$BREW_BIN" ] && ! command -v brew >/dev/null 2>&1; then
-    info "Installing Homebrew non-interactively..."
-    NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-    ok "Homebrew installed at ${BREW_PREFIX}"
+install_homebrew_cmd() {
+  NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+}
+
+install_claude_native_cmd() {
+  curl -fsSL https://claude.ai/install.sh | bash
+}
+
+install_pi_smart_cmd() {
+  # Try Homebrew first; if Homebrew poured it but hit an existing symlink,
+  # adopt it cleanly with --overwrite; if the formula isn't available, fall back to npm.
+  if brew install pi-coding-agent; then
+    return 0
+  fi
+  if brew list --formula pi-coding-agent >/dev/null 2>&1; then
+    brew link --overwrite pi-coding-agent && return 0
+  fi
+  npm install -g --ignore-scripts @earendil-works/pi-coding-agent
+}
+
+ensure_foundation() {
+  section "FOUNDATION"
+  local mac_ver free_gb
+  mac_ver="$(sw_vers -productVersion 2>/dev/null || echo macOS)"
+  free_gb="$(disk_free_gb)"
+  row_ok "This Mac" "macOS ${mac_ver} · ${ARCH_LABEL} · ${free_gb} GB free"
+
+  if xcode-select -p >/dev/null 2>&1; then
+    row_ok "Xcode CLT" "already installed"
   else
-    ok "Homebrew already installed"
+    if ! run_step "Xcode CLT" "installed" install_xcode_clt_cmd; then
+      warn "Finish the Apple Command Line Tools dialog, then re-run the same command."
+      exit 1
+    fi
+  fi
+
+  if [ -x "$BREW_BIN" ] || command -v brew >/dev/null 2>&1; then
+    local bv
+    bv="$(short_version brew)"
+    row_ok "Homebrew" "already installed${bv:+ · $bv}"
+  else
+    run_step "Homebrew" "installed" install_homebrew_cmd
   fi
 
   local shellenv_line="eval \"\$(${BREW_BIN} shellenv)\""
   if [ -x "$BREW_BIN" ]; then
     eval "$("$BREW_BIN" shellenv)"
     if ensure_line_in_file "${HOME}/.zprofile" "$shellenv_line"; then
-      ok "Added Homebrew PATH to ~/.zprofile and activated it in this shell"
+      row_ok "Shell PATH" "added to ~/.zprofile and active now"
     else
-      ok "Homebrew PATH already configured in ~/.zprofile and active in this shell"
+      row_ok "Shell PATH" "configured in ~/.zprofile"
     fi
   fi
 }
 
-install_brew_bundle() {
-  step "Installing Core & Selected Packages (Brewfile)"
-  local brewfile_content
-  brewfile_content="$(build_brewfile)"
-  printf '%s\n' "$brewfile_content" | sed 's/^/    /'
-  echo
+ensure_core_tools() {
+  section "CORE TOOLS"
+  export HOMEBREW_NO_ENV_HINTS=1
 
-  export HOMEBREW_NO_AUTO_UPDATE="${HOMEBREW_NO_AUTO_UPDATE:-0}"
-  if ! printf '%s\n' "$brewfile_content" | brew bundle --file=- --no-upgrade; then
-    # If pi-coding-agent formula isn't in the local tap yet, fall back cleanly to npm.
-    if [ "$WANT_PI" = "1" ] && ! command -v pi >/dev/null 2>&1; then
-      warn "Brewfile reported an issue — retrying core/casks and installing Pi via npm fallback..."
-      printf '%s\n' "$brewfile_content" | grep -v 'pi-coding-agent' | brew bundle --file=- --no-upgrade
+  local tool tv
+  for tool in git gh jq; do
+    if command -v "$tool" >/dev/null 2>&1; then
+      tv="$(short_version "$tool")"
+      row_ok "$tool" "already installed${tv:+ · $tv}"
     else
-      err "brew bundle did not complete cleanly. Review the output above and re-run."
-      exit 1
+      run_step "$tool" "installed" brew install "$tool"
     fi
+  done
+
+  local nm nv
+  nm="$(node_major)"
+  nv="$(short_version node)"
+  if [ "$nm" -ge "$MIN_NODE_MAJOR" ]; then
+    row_ok "Node.js" "already installed · v${nv}"
+  else
+    run_step "Node.js" "installed" brew install node
   fi
 
-  # Ensure Homebrew's python@3.13 shadows macOS's /usr/bin/python3 (3.9).
-  local py313_bin="${BREW_PREFIX}/opt/python@3.13/libexec/bin"
-  if [ -d "$py313_bin" ]; then
-    export PATH="${py313_bin}:${PATH}"
-    if ! python_meets_min; then
-      ensure_line_in_file "${HOME}/.zprofile" "export PATH=\"${py313_bin}:\$PATH\"" || true
-      ok "Prioritized Python 3.13 in ~/.zprofile"
+  local py_ver
+  py_ver="$(python_version_str)"
+  if python_meets_min; then
+    row_ok "Python" "already installed · ${py_ver}"
+  else
+    run_step "Python 3.13" "installed" brew install python@3.13
+    local py313_bin="${BREW_PREFIX}/opt/python@3.13/libexec/bin"
+    if [ -d "$py313_bin" ]; then
+      export PATH="${py313_bin}:${PATH}"
+      if ! python_meets_min; then
+        ensure_line_in_file "${HOME}/.zprofile" "export PATH=\"${py313_bin}:\$PATH\"" || true
+      fi
     fi
-  fi
-
-  # Pi fallback via npm if brew didn't supply `pi`.
-  if [ "$WANT_PI" = "1" ] && ! command -v pi >/dev/null 2>&1; then
-    info "Installing Pi via npm (--ignore-scripts)..."
-    npm install -g --ignore-scripts @earendil-works/pi-coding-agent
-    ok "Pi installed via npm"
   fi
 }
 
-install_claude_native_if_selected() {
-  if [ "$WANT_CLAUDE" = "1" ] && [ "$CLAUDE_VIA" = "native" ]; then
-    step "Claude Code (Native Auto-Updating Installer)"
+ensure_harnesses_and_rex() {
+  if [ "$WANT_CLAUDE" = "0" ] && [ "$WANT_CODEX" = "0" ] && [ "$WANT_AGY" = "0" ] && [ "$WANT_PI" = "0" ] && [ "$WITH_REX" != "1" ]; then
+    return 0
+  fi
+
+  section "HARNESSES & TERMINAL"
+  export HOMEBREW_NO_ENV_HINTS=1
+
+  if [ "$WANT_CLAUDE" = "1" ]; then
     if command -v claude >/dev/null 2>&1; then
-      ok "Claude Code already installed ($(command -v claude))"
+      row_ok "Claude Code" "already installed"
+    elif [ "$CLAUDE_VIA" = "brew" ]; then
+      run_step "Claude Code" "installed via Homebrew" brew install --cask claude-code
     else
-      info "Installing Claude Code via Anthropic's native installer..."
-      curl -fsSL https://claude.ai/install.sh | bash
+      run_step "Claude Code" "installed (auto-updating)" install_claude_native_cmd
       # shellcheck disable=SC2016
       local local_bin_line='export PATH="$HOME/.local/bin:$PATH"'
       if [ -d "${HOME}/.local/bin" ]; then
@@ -648,26 +918,44 @@ install_claude_native_if_selected() {
         ensure_line_in_file "${HOME}/.zprofile" "$local_bin_line" || true
         ensure_line_in_file "${HOME}/.zshrc" "$local_bin_line" || true
       fi
-      if command -v claude >/dev/null 2>&1; then
-        ok "Claude Code installed and active in PATH ($(command -v claude))"
-      else
-        warn "Claude Code installed to ~/.local/bin; open a new terminal if 'claude' is not found."
-      fi
     fi
   fi
-}
 
-configure_rex_if_selected() {
+  if [ "$WANT_CODEX" = "1" ]; then
+    if command -v codex >/dev/null 2>&1; then
+      row_ok "Codex" "already installed"
+    else
+      run_step "Codex" "installed" brew install --cask codex
+    fi
+  fi
+
+  if [ "$WANT_AGY" = "1" ]; then
+    if command -v agy >/dev/null 2>&1; then
+      row_ok "Antigravity (agy)" "already installed"
+    else
+      run_step "Antigravity (agy)" "installed" brew install --cask antigravity-cli
+    fi
+  fi
+
+  if [ "$WANT_PI" = "1" ]; then
+    if command -v pi >/dev/null 2>&1; then
+      row_ok "Pi" "already installed"
+    else
+      run_step "Pi" "installed" install_pi_smart_cmd
+    fi
+  fi
+
   if [ "$WITH_REX" = "1" ]; then
-    step "Rex Terminal Setup"
     if command -v rex >/dev/null 2>&1; then
-      if rex skill setup >/dev/null 2>&1; then
-        ok "Rex CLI detected and agent skill installed (rex skill setup)"
-      else
-        ok "Rex CLI detected at $(command -v rex)"
-      fi
+      rex skill setup >/dev/null 2>&1 || true
+      row_ok "Rex terminal" "already installed · skill wired"
     elif [ -d "/Applications/Rex.app" ]; then
-      ok "Rex.app installed in /Applications — launch Rex once to start the local server and register the 'rex' CLI"
+      row_ok "Rex terminal" "installed in /Applications"
+    else
+      run_step "Rex terminal" "installed" brew install --cask rex-app
+      if command -v rex >/dev/null 2>&1; then
+        rex skill setup >/dev/null 2>&1 || true
+      fi
     fi
   fi
 }
@@ -677,18 +965,26 @@ hydrate_workspace() {
     return 0
   fi
 
-  step "GitHub Authentication & Egregore Workspace"
+  section "WORKSPACE"
 
   if is_tcc_folder "$WORKSPACE_DIR"; then
-    warn "${WORKSPACE_DIR} is a macOS TCC-protected folder (harnesses like Codex can fail with permission errors there)."
+    row_warn "Workspace folder" "moved from protected folder to ~/dev"
     WORKSPACE_DIR="${HOME}/dev"
-    info "Using ${WORKSPACE_DIR} instead."
   fi
   mkdir -p "$WORKSPACE_DIR"
 
   if [ "$SKIP_AUTH" = "0" ] && ! gh auth token >/dev/null 2>&1; then
-    info "Signing in to GitHub (first-party gh device/browser flow)..."
-    gh auth login
+    row_info "GitHub sign-in" "opening browser login via gh…"
+    echo
+    if [ -r /dev/tty ]; then
+      gh auth login < /dev/tty
+    else
+      gh auth login
+    fi
+  elif gh auth token >/dev/null 2>&1; then
+    local gh_user
+    gh_user="$(gh api user --jq '.login' 2>/dev/null || echo signed in)"
+    row_ok "GitHub auth" "signed in as ${gh_user}"
   fi
 
   if [ -n "$ORG_REPO" ]; then
@@ -696,60 +992,90 @@ hydrate_workspace() {
     local target_dir="${WORKSPACE_DIR}/${repo_name}"
 
     if [ -f "${target_dir}/egregore.json" ]; then
-      ok "Existing Egregore checkout found at ${target_dir}"
+      row_ok "$ORG_REPO" "already cloned at ${target_dir}"
     else
-      info "Joining ${ORG_REPO} inside ${WORKSPACE_DIR}..."
-      (cd "$WORKSPACE_DIR" && npx -y create-egregore@latest join "$ORG_REPO")
+      row_info "Joining ${ORG_REPO}" "into ${WORKSPACE_DIR}"
+      echo
+      if [ -r /dev/tty ]; then
+        (cd "$WORKSPACE_DIR" && npx -y create-egregore@latest join "$ORG_REPO" < /dev/tty)
+      else
+        (cd "$WORKSPACE_DIR" && npx -y create-egregore@latest join "$ORG_REPO")
+      fi
     fi
 
     if [ -f "${target_dir}/egregore.json" ]; then
       if [ "$WANT_CODEX" = "1" ]; then
-        info "Ensuring Codex harness support in ${target_dir}..."
-        npx -y create-egregore@latest --add-harness codex --instance "$target_dir" || warn "Could not add Codex harness automatically"
+        run_step "Codex harness" "wired" npx -y create-egregore@latest --add-harness codex --instance "$target_dir" || true
       fi
       if [ "$WANT_PI" = "1" ]; then
-        info "Ensuring Pi harness support in ${target_dir}..."
-        npx -y create-egregore@latest --add-harness pi --instance "$target_dir" || warn "Could not add Pi harness automatically"
+        run_step "Pi harness" "wired" npx -y create-egregore@latest --add-harness pi --instance "$target_dir" || true
       fi
       if [ "$WANT_AGY" = "1" ] && command -v agy >/dev/null 2>&1 && [ -x "${target_dir}/bin/egregore-mcp.sh" ]; then
-        info "Registering Egregore MCP server with Antigravity (agy)..."
-        if agy mcp add egregore -- "${target_dir}/bin/egregore-mcp.sh" --root "$target_dir" --harness antigravity >/dev/null 2>&1; then
-          ok "Antigravity MCP bound to ${target_dir}"
-        else
-          warn "Antigravity MCP registration skipped (will auto-bind on 'egregore --agy')"
-        fi
+        run_step "Antigravity MCP" "bound" agy mcp add egregore -- "${target_dir}/bin/egregore-mcp.sh" --root "$target_dir" --harness antigravity || true
       fi
     fi
   elif [ "$CREATE_NEW" = "1" ]; then
-    info "Starting new Egregore setup inside ${WORKSPACE_DIR}..."
-    (cd "$WORKSPACE_DIR" && npx -y create-egregore@latest --open)
+    row_info "New Egregore" "launching setup in ${WORKSPACE_DIR}"
+    echo
+    if [ -r /dev/tty ]; then
+      (cd "$WORKSPACE_DIR" && npx -y create-egregore@latest --open < /dev/tty)
+    else
+      (cd "$WORKSPACE_DIR" && npx -y create-egregore@latest --open)
+    fi
   fi
 }
 
-print_auth_sprint() {
-  step "Next — Quick Auth Sprint"
-  info "Everything local is installed. Only vendor sign-ins remain:"
+print_closing_card() {
+  local total_sec=$(( $(date +%s) - START_EPOCH ))
+  local timing="${total_sec}s"
+  if [ "$total_sec" -ge 60 ]; then
+    timing="$((total_sec / 60))m $((total_sec % 60))s"
+  fi
+
+  echo
+  box_top
+  box_row "READY" "finished in ${timing}" "$C_BOLD$C_GREEN" "$C_DIM"
+  box_sep
+
+  if [ -n "$ORG_REPO" ]; then
+    local repo_name="${ORG_REPO#*/}"
+    local short_dir="${WORKSPACE_DIR/#$HOME/~}/${repo_name}"
+    box_row "WORKSPACE" "" "$C_BOLD"
+    box_row "→ ${short_dir}" "" "$C_CYAN"
+    box_sep
+  fi
+
+  local idx=1
+  box_row "SIGN IN ONCE" "only your accounts remain" "$C_BOLD" "$C_DIM"
   if ! gh auth token >/dev/null 2>&1; then
-    printf '    %s1.%s GitHub:       %s\n' "$C_CYAN" "$C_RESET" "$(bold "gh auth login")"
+    box_row "[${idx}] gh auth login" "GitHub" "$C_WHITE" "$C_DIM"
+    idx=$((idx + 1))
   fi
   if [ "$WANT_CLAUDE" = "1" ]; then
-    printf '    %s•%s Claude Code:  %s  %s\n' "$C_CYAN" "$C_RESET" "$(bold "claude")" "$(dim "(Anthropic browser sign-in)")"
+    box_row "[${idx}] claude" "Anthropic account" "$C_WHITE" "$C_DIM"
+    idx=$((idx + 1))
   fi
   if [ "$WANT_CODEX" = "1" ]; then
-    printf '    %s•%s Codex:        %s  %s\n' "$C_CYAN" "$C_RESET" "$(bold "codex")" "$(dim "(ChatGPT browser sign-in)")"
+    box_row "[${idx}] codex" "ChatGPT account" "$C_WHITE" "$C_DIM"
+    idx=$((idx + 1))
   fi
   if [ "$WANT_AGY" = "1" ]; then
-    printf '    %s•%s Antigravity:  %s  %s\n' "$C_CYAN" "$C_RESET" "$(bold "agy")" "$(dim "(Google browser sign-in)")"
+    box_row "[${idx}] agy" "Google account" "$C_WHITE" "$C_DIM"
+    idx=$((idx + 1))
   fi
   if [ "$WANT_PI" = "1" ]; then
-    printf '    %s•%s Pi:           %s  %s\n' "$C_CYAN" "$C_RESET" "$(bold "pi")" "$(dim "(then run /login inside Pi)")"
+    box_row "[${idx}] pi" "then run /login" "$C_WHITE" "$C_DIM"
+    idx=$((idx + 1))
   fi
-  if [ -z "$ORG_REPO" ] && [ "$CREATE_NEW" = "0" ]; then
-    echo
-    info "Then join or create your Egregore in $(bold "${WORKSPACE_DIR}"):"
-    printf '    %s\n' "$(bold "mkdir -p \"${WORKSPACE_DIR}\" && cd \"${WORKSPACE_DIR}\" && npx -y create-egregore@latest")"
+  box_sep
+
+  if [ -n "$ORG_REPO" ] || [ "$CREATE_NEW" = "1" ]; then
+    box_row "→ Open a new terminal (or Rex) and run: egregore" "" "$C_CYAN"
+  else
+    box_row "→ Next: cd ~/dev && npx -y create-egregore@latest" "" "$C_CYAN"
   fi
-  echo
+  box_bot
+  printf '  %sFull install log: %s%s\n\n' "$C_DIM" "$LOG_FILE" "$C_RESET"
 }
 
 # ── Main ───────────────────────────────────────────────────────────
@@ -763,20 +1089,20 @@ activate_paths_in_shell
 resolve_harnesses
 
 if [ "$MODE_CHECK" = "1" ]; then
+  print_banner "Checking whether this Mac is ready for Egregore."
   print_machine_report
   exit $?
 fi
 
-printf '\n%s  EGREGORE · macOS One-Command Bootstrap%s\n' "$C_BOLD$C_CYAN" "$C_RESET"
+print_banner "Preparing this Mac for shared memory and your AI harnesses."
 
-# Preflight disk & workspace safety before touching the machine.
 FREE_GB="$(disk_free_gb)"
 if [ "$FREE_GB" -lt "$MIN_DISK_GB" ] && [ "$FORCE_DISK" = "0" ]; then
-  err "Only ${FREE_GB} GB free on / (need at least ${MIN_DISK_GB} GB for Homebrew, runtimes, and harnesses)."
-  info "Free up disk space or re-run with --force-disk to override."
+  row_err "Disk space" "only ${FREE_GB} GB free (need at least ${MIN_DISK_GB} GB)"
+  info "Free up disk space or re-run with --force-disk."
   exit 1
 elif [ "$FREE_GB" -lt "$WARN_DISK_GB" ]; then
-  warn "Only ${FREE_GB} GB free (${WARN_DISK_GB}+ GB recommended)."
+  row_warn "Disk space" "${FREE_GB} GB free (${WARN_DISK_GB}+ GB recommended)"
 fi
 
 if is_tcc_folder "$WORKSPACE_DIR"; then
@@ -786,31 +1112,27 @@ fi
 
 if [ "$MODE_DRY_RUN" = "1" ]; then
   print_machine_report || true
-  step "Dry Run Plan (no changes made)"
-  info "Architecture:    ${ARCH} (Homebrew prefix: ${BREW_PREFIX})"
-  info "Workspace dir:   ${WORKSPACE_DIR}"
-  info "Claude channel:  ${CLAUDE_VIA}"
-  info "Rex included:    $([ "$WITH_REX" = "1" ] && echo yes || echo no)"
-  [ -n "$ORG_REPO" ] && info "Org hydration:   ${ORG_REPO}"
-  [ "$CREATE_NEW" = "1" ] && info "New Egregore:    npx -y create-egregore@latest --open"
+  section "DRY RUN PLAN (NO CHANGES MADE)"
+  row_info "Architecture" "${ARCH_LABEL} (${ARCH} · ${BREW_PREFIX})"
+  printf '    %s◦%s  Workspace dir:   %s\n' "$C_CYAN" "$C_RESET" "$WORKSPACE_DIR"
+  row_info "Claude channel" "${CLAUDE_VIA}"
+  row_info "Rex terminal" "$([ "$WITH_REX" = "1" ] && echo included || echo skipped)"
+  [ -n "$ORG_REPO" ] && row_info "Org hydration" "${ORG_REPO}"
+  [ "$CREATE_NEW" = "1" ] && row_info "New Egregore" "npx -y create-egregore@latest --open"
   echo
-  info "Brewfile to execute:"
-  build_brewfile | sed 's/^/    /'
+  row_info "Brewfile" "declarative package set"
+  build_brewfile | sed 's/^/      /'
   if [ "$WANT_CLAUDE" = "1" ] && [ "$CLAUDE_VIA" = "native" ]; then
     echo
-    info "Plus native installer: curl -fsSL https://claude.ai/install.sh | bash"
+    row_info "Native installer" "curl -fsSL https://claude.ai/install.sh | bash"
   fi
   echo
   exit 0
 fi
 
 ensure_sudo_once
-ensure_xcode_clt
-ensure_homebrew
-install_brew_bundle
-install_claude_native_if_selected
-configure_rex_if_selected
+ensure_foundation
+ensure_core_tools
+ensure_harnesses_and_rex
 hydrate_workspace
-
-print_machine_report || true
-print_auth_sprint
+print_closing_card
