@@ -52,6 +52,17 @@
   [headers.values]
     Content-Type = "text/x-shellscript; charset=utf-8"
 
+# Egregore macOS one-command bootstrapper — served as text so curl | bash works.
+[[headers]]
+  for = "/bootstrap.sh"
+  [headers.values]
+    Content-Type = "text/x-shellscript; charset=utf-8"
+
+[[headers]]
+  for = "/bootstrap"
+  [headers.values]
+    Content-Type = "text/x-shellscript; charset=utf-8"
+
 # Sign-in URLs can carry a private continuation or a legacy one-time token.
 [[headers]]
   for = "/login"
@@ -261,6 +272,13 @@
 [[redirects]]
   from = "/install"
   to = "/install.sh"
+  status = 200
+  force = true
+
+# /bootstrap (no extension) rewrites to /bootstrap.sh — macOS one-command bootstrapper.
+[[redirects]]
+  from = "/bootstrap"
+  to = "/bootstrap.sh"
   status = 200
   force = true
 
