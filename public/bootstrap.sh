@@ -1064,6 +1064,78 @@ hydrate_workspace() {
   fi
 }
 
+harness_likely_signed_in() {
+  local h="$1"
+  case "$h" in
+    claude)
+      [ -f "${HOME}/.claude/.credentials.json" ] || [ -f "${HOME}/.claude.json" ]
+      ;;
+    codex)
+      [ -f "${HOME}/.codex/auth.json" ]
+      ;;
+    agy)
+      [ -d "${HOME}/.gemini/antigravity-cli" ] && ls "${HOME}/.gemini/antigravity-cli" >/dev/null 2>&1
+      ;;
+    pi)
+      [ -f "${HOME}/.pi/agent/auth.json" ]
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+run_guided_auth_sprint() {
+  [ "$SKIP_AUTH" = "0" ] || return 0
+  can_prompt || return 0
+
+  local pending=()
+  if [ "$WANT_CLAUDE" = "1" ] && command -v claude >/dev/null 2>&1 && ! harness_likely_signed_in claude; then
+    pending+=("claude")
+  fi
+  if [ "$WANT_CODEX" = "1" ] && command -v codex >/dev/null 2>&1 && ! harness_likely_signed_in codex; then
+    pending+=("codex")
+  fi
+  if [ "$WANT_AGY" = "1" ] && command -v agy >/dev/null 2>&1 && ! harness_likely_signed_in agy; then
+    pending+=("agy")
+  fi
+  if [ "$WANT_PI" = "1" ] && command -v pi >/dev/null 2>&1 && ! harness_likely_signed_in pi; then
+    pending+=("pi")
+  fi
+
+  [ "${#pending[@]}" -gt 0 ] || return 0
+
+  section "ACCOUNT SIGN-IN SPRINT"
+  row_info "Pending sign-ins" "${#pending[@]} tool(s) not signed in yet"
+  echo
+  if ! prompt_yn "Walk through those sign-ins one by one now?" "n"; then
+    return 0
+  fi
+
+  local i=0 total="${#pending[@]}" h label hint cmd
+  for h in "${pending[@]}"; do
+    i=$((i + 1))
+    case "$h" in
+      claude) label="Claude Code"; hint="Opens Anthropic browser sign-in. Exit with /exit once signed in."; cmd="claude" ;;
+      codex)  label="Codex";       hint="Opens ChatGPT browser sign-in. First run in a repo: pick 'Trust all and continue' for Egregore's hooks."; cmd="codex" ;;
+      agy)    label="Antigravity"; hint="Opens Google browser sign-in. Exit once signed in."; cmd="agy" ;;
+      pi)     label="Pi";          hint="Run /login inside Pi, then /quit to return here."; cmd="pi" ;;
+    esac
+    echo
+    printf '    %s[%d/%d]%s %s  %s\n' "$C_CYAN" "$i" "$total" "$C_RESET" "$(bold "$label")" "$(dim "$hint")"
+    if prompt_yn "Launch ${label} now?" "y"; then
+      if [ -r /dev/tty ]; then
+        "$cmd" < /dev/tty || true
+      else
+        "$cmd" || true
+      fi
+      row_ok "$label" "sign-in step finished"
+    else
+      row_info "$label" "skipped — run '${cmd}' anytime"
+    fi
+  done
+}
+
 print_closing_card() {
   local total_sec=$(( $(date +%s) - START_EPOCH ))
   local timing="${total_sec}s"
@@ -1084,27 +1156,30 @@ print_closing_card() {
     box_sep
   fi
 
-  local idx=1
+  local idx=1 remaining=0
   box_row "SIGN IN ONCE" "only your accounts remain" "$C_BOLD" "$C_DIM"
   if ! gh auth token >/dev/null 2>&1; then
     box_row "[${idx}] gh auth login" "GitHub" "$C_WHITE" "$C_DIM"
-    idx=$((idx + 1))
+    idx=$((idx + 1)); remaining=$((remaining + 1))
   fi
-  if [ "$WANT_CLAUDE" = "1" ]; then
+  if [ "$WANT_CLAUDE" = "1" ] && ! harness_likely_signed_in claude; then
     box_row "[${idx}] claude" "Anthropic account" "$C_WHITE" "$C_DIM"
-    idx=$((idx + 1))
+    idx=$((idx + 1)); remaining=$((remaining + 1))
   fi
-  if [ "$WANT_CODEX" = "1" ]; then
-    box_row "[${idx}] codex" "ChatGPT account" "$C_WHITE" "$C_DIM"
-    idx=$((idx + 1))
+  if [ "$WANT_CODEX" = "1" ] && ! harness_likely_signed_in codex; then
+    box_row "[${idx}] codex" "ChatGPT · pick Trust hooks once" "$C_WHITE" "$C_DIM"
+    idx=$((idx + 1)); remaining=$((remaining + 1))
   fi
-  if [ "$WANT_AGY" = "1" ]; then
+  if [ "$WANT_AGY" = "1" ] && ! harness_likely_signed_in agy; then
     box_row "[${idx}] agy" "Google account" "$C_WHITE" "$C_DIM"
-    idx=$((idx + 1))
+    idx=$((idx + 1)); remaining=$((remaining + 1))
   fi
-  if [ "$WANT_PI" = "1" ]; then
+  if [ "$WANT_PI" = "1" ] && ! harness_likely_signed_in pi; then
     box_row "[${idx}] pi" "then run /login" "$C_WHITE" "$C_DIM"
-    idx=$((idx + 1))
+    idx=$((idx + 1)); remaining=$((remaining + 1))
+  fi
+  if [ "$remaining" -eq 0 ]; then
+    box_row "✓ All selected accounts appear signed in" "" "$C_GREEN"
   fi
   box_sep
 
@@ -1174,4 +1249,5 @@ ensure_foundation
 ensure_core_tools
 ensure_harnesses_and_rex
 hydrate_workspace
+run_guided_auth_sprint
 print_closing_card
