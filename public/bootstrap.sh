@@ -27,6 +27,7 @@ ASSUME_YES=0
 FORCE_DISK=0
 SKIP_AUTH=0
 VERBOSE=0
+UPGRADE_EXISTING=1
 WITH_REX=""            # "" = ask/default, "1" = install, "0" = skip
 CLAUDE_VIA="native"    # "native" (auto-updates) or "brew" (cask)
 HARNESSES_ARG=""       # comma-separated: claude,codex,agy,pi,none,all
@@ -270,6 +271,7 @@ Options:
   --new                    After deps install, create a new Egregore (create-egregore)
   --workspace-dir <path>   Parent folder for Egregore repos (default: ~/dev)
   --skip-auth              Skip interactive gh login and harness Auth Sprint prompts
+  --no-upgrade             Skip upgrading already-installed harnesses to latest
   --check                  Read-only machine readiness report (no changes)
   --dry-run                Show exact install plan and Brewfile without running
   --verbose                Show full package manager output instead of live progress
@@ -384,6 +386,10 @@ while [ "$#" -gt 0 ]; do
       ;;
     --skip-auth)
       SKIP_AUTH=1
+      shift
+      ;;
+    --no-upgrade)
+      UPGRADE_EXISTING=0
       shift
       ;;
     --check)
@@ -810,6 +816,24 @@ install_claude_native_cmd() {
   curl -fsSL https://claude.ai/install.sh | bash
 }
 
+brew_formula_outdated() {
+  local name="$1"
+  brew list --formula "$name" >/dev/null 2>&1 || return 1
+  [ -n "$(brew outdated --formula --quiet "$name" 2>/dev/null || true)" ]
+}
+
+brew_cask_outdated() {
+  local name="$1"
+  brew list --cask "$name" >/dev/null 2>&1 || return 1
+  [ -n "$(brew outdated --cask --greedy --quiet "$name" 2>/dev/null || true)" ]
+}
+
+npm_pkg_outdated() {
+  local pkg="$1"
+  command -v npm >/dev/null 2>&1 || return 1
+  [ -n "$(npm outdated -g --depth=0 "$pkg" 2>/dev/null || true)" ]
+}
+
 install_pi_smart_cmd() {
   # Try Homebrew first; if Homebrew poured it but hit an existing symlink,
   # adopt it cleanly with --overwrite; if the formula isn't available, fall back to npm.
@@ -854,6 +878,10 @@ ensure_foundation() {
     else
       row_ok "Shell PATH" "configured in ~/.zprofile"
     fi
+  fi
+
+  if [ "$UPGRADE_EXISTING" = "1" ] && command -v brew >/dev/null 2>&1; then
+    run_step "Package catalog" "latest versions ready" brew update || true
   fi
 }
 
@@ -906,7 +934,13 @@ ensure_harnesses_and_rex() {
 
   if [ "$WANT_CLAUDE" = "1" ]; then
     if command -v claude >/dev/null 2>&1; then
-      row_ok "Claude Code" "already installed"
+      if [ "$UPGRADE_EXISTING" = "1" ] && brew_cask_outdated claude-code; then
+        run_step "Claude Code" "updated to latest" brew upgrade --cask claude-code
+      elif [ "$UPGRADE_EXISTING" = "1" ] && ! brew list --cask claude-code >/dev/null 2>&1; then
+        run_step "Claude Code" "up to date" claude update || row_ok "Claude Code" "up to date"
+      else
+        row_ok "Claude Code" "up to date"
+      fi
     elif [ "$CLAUDE_VIA" = "brew" ]; then
       run_step "Claude Code" "installed via Homebrew" brew install --cask claude-code
     else
@@ -923,7 +957,13 @@ ensure_harnesses_and_rex() {
 
   if [ "$WANT_CODEX" = "1" ]; then
     if command -v codex >/dev/null 2>&1; then
-      row_ok "Codex" "already installed"
+      if [ "$UPGRADE_EXISTING" = "1" ] && brew_cask_outdated codex; then
+        run_step "Codex" "updated to latest" brew upgrade --cask codex
+      elif [ "$UPGRADE_EXISTING" = "1" ] && ! brew list --cask codex >/dev/null 2>&1 && npm_pkg_outdated "@openai/codex"; then
+        run_step "Codex" "updated to latest" npm install -g "@openai/codex@latest"
+      else
+        row_ok "Codex" "up to date"
+      fi
     else
       run_step "Codex" "installed" brew install --cask codex
     fi
@@ -931,7 +971,11 @@ ensure_harnesses_and_rex() {
 
   if [ "$WANT_AGY" = "1" ]; then
     if command -v agy >/dev/null 2>&1; then
-      row_ok "Antigravity (agy)" "already installed"
+      if [ "$UPGRADE_EXISTING" = "1" ] && brew_cask_outdated antigravity-cli; then
+        run_step "Antigravity (agy)" "updated to latest" brew upgrade --cask antigravity-cli
+      else
+        row_ok "Antigravity (agy)" "up to date"
+      fi
     else
       run_step "Antigravity (agy)" "installed" brew install --cask antigravity-cli
     fi
@@ -939,7 +983,13 @@ ensure_harnesses_and_rex() {
 
   if [ "$WANT_PI" = "1" ]; then
     if command -v pi >/dev/null 2>&1; then
-      row_ok "Pi" "already installed"
+      if [ "$UPGRADE_EXISTING" = "1" ] && brew_formula_outdated pi-coding-agent; then
+        run_step "Pi" "updated to latest" brew upgrade pi-coding-agent
+      elif [ "$UPGRADE_EXISTING" = "1" ] && ! brew list --formula pi-coding-agent >/dev/null 2>&1 && npm_pkg_outdated "@earendil-works/pi-coding-agent"; then
+        run_step "Pi" "updated to latest" npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@latest"
+      else
+        row_ok "Pi" "up to date"
+      fi
     else
       run_step "Pi" "installed" install_pi_smart_cmd
     fi
@@ -947,10 +997,18 @@ ensure_harnesses_and_rex() {
 
   if [ "$WITH_REX" = "1" ]; then
     if command -v rex >/dev/null 2>&1; then
+      if [ "$UPGRADE_EXISTING" = "1" ] && brew_cask_outdated rex-app; then
+        run_step "Rex terminal" "updated to latest" brew upgrade --cask rex-app
+      else
+        row_ok "Rex terminal" "up to date · skill wired"
+      fi
       rex skill setup >/dev/null 2>&1 || true
-      row_ok "Rex terminal" "already installed · skill wired"
     elif [ -d "/Applications/Rex.app" ]; then
-      row_ok "Rex terminal" "installed in /Applications"
+      if [ "$UPGRADE_EXISTING" = "1" ] && brew_cask_outdated rex-app; then
+        run_step "Rex terminal" "updated to latest" brew upgrade --cask rex-app
+      else
+        row_ok "Rex terminal" "up to date in /Applications"
+      fi
     else
       run_step "Rex terminal" "installed" brew install --cask rex-app
       if command -v rex >/dev/null 2>&1; then
