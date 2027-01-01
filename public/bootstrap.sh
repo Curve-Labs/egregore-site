@@ -36,9 +36,14 @@ CREATE_NEW=0           # --new (launch create-egregore --open)
 WORKSPACE_DIR="${HOME}/dev"
 
 SUDO_KEEPALIVE_PID=""
+SUDO_CACHED=0
 ACTIVE_SPINNER_PID=""
 LOG_FILE="/tmp/egregore-bootstrap-$(date +%Y%m%d-%H%M%S).log"
 STEP_TMP_DIR=""
+SUPPRESS_CLT_ERR=0
+CLT_HEALED_ONCE=0
+FAILED_LABELS=()
+FAILED_HINTS=()
 START_EPOCH="$(date +%s)"
 
 # ── Palette & TUI Primitives ───────────────────────────────────────
@@ -163,7 +168,7 @@ extract_whisper() {
   local file="$1" line=""
   [ -s "$file" ] || return 0
   line="$(tail -n 6 "$file" 2>/dev/null \
-    | grep -E '==> (Fetching|Downloading|Pouring|Installing|Upgrading|Linking|Adopting)|Cloning|Preparing|Downloaded' \
+    | grep -E '==> (Fetching|Downloading|Pouring|Installing|Upgrading|Linking|Adopting)|Cloning|Preparing|Downloaded|Downloading |Installing ' \
     | tail -n 1 || true)"
   case "$line" in
     *"Downloading"*|*"Fetching"*) echo "downloading…" ;;
@@ -246,6 +251,13 @@ run_step() {
     return 0
   fi
 
+  # When a Homebrew step fails solely due to outdated Xcode CLT and the caller
+  # intends to auto-heal + retry, stay calm instead of printing a scary error block.
+  if [ "$SUPPRESS_CLT_ERR" = "1" ] && [ -s "$step_log" ] \
+    && grep -Fq "Please update your Command Line Tools" "$step_log" 2>/dev/null; then
+    return 42
+  fi
+
   row_err "$label" "did not complete (see $LOG_FILE)"
   if [ -s "$step_log" ]; then
     printf '\n' >&2
@@ -253,6 +265,12 @@ run_step() {
     printf '\n' >&2
   fi
   return "$ec"
+}
+
+record_failure() {
+  local label="$1" hint="$2"
+  FAILED_LABELS+=("$label")
+  FAILED_HINTS+=("$hint")
 }
 
 usage() {
@@ -626,12 +644,25 @@ print_machine_report() {
     row_ok "Disk space" "${free_gb} GB free"
   fi
 
-  if xcode-select -p >/dev/null 2>&1; then
-    row_ok "Xcode CLT" "installed"
-  else
-    row_err "Xcode CLT" "missing"
-    core_missing=1
-  fi
+  local clt_st
+  clt_st="$(clt_status)"
+  case "$clt_st" in
+    ok)
+      row_ok "Xcode CLT" "installed"
+      ;;
+    outdated)
+      row_warn "Xcode CLT" "outdated from an earlier macOS (auto-refreshed on install)"
+      core_missing=1
+      ;;
+    broken)
+      row_err "Xcode CLT" "incomplete (auto-refreshed on install)"
+      core_missing=1
+      ;;
+    *)
+      row_err "Xcode CLT" "missing"
+      core_missing=1
+      ;;
+  esac
 
   if command -v brew >/dev/null 2>&1; then
     local bv
@@ -752,10 +783,41 @@ EOF
   fi
 }
 
-# ── Install Helpers ────────────────────────────────────────────────
+# ── Install & Self-Healing Helpers ─────────────────────────────────
+
+# Detect missing, broken, or migrated-from-older-macOS Command Line Tools.
+# Starting with macOS 26, Apple aligned macOS and Xcode/CLT major versions
+# (macOS 26 -> CLT 26, macOS 27 -> CLT 27), so a lower CLT major on macOS 26+
+# reliably flags stale tools brought over by Migration Assistant.
+clt_status() {
+  local clt_path=""
+  clt_path="$(xcode-select -p 2>/dev/null || true)"
+  if [ -z "$clt_path" ] || [ ! -d "$clt_path" ]; then
+    echo "missing"
+    return 0
+  fi
+  if ! xcrun --find git >/dev/null 2>&1; then
+    echo "broken"
+    return 0
+  fi
+  if [ "$clt_path" = "/Library/Developer/CommandLineTools" ]; then
+    local mac_ver mac_major clt_ver clt_major
+    mac_ver="$(sw_vers -productVersion 2>/dev/null || true)"
+    mac_major="${mac_ver%%.*}"
+    clt_ver="$(pkgutil --pkg-info=com.apple.pkg.CLTools_Executables 2>/dev/null \
+      | awk '/^version:/{print $2; exit}' || true)"
+    clt_major="${clt_ver%%.*}"
+    if [[ "$mac_major" =~ ^[0-9]+$ ]] && [[ "$clt_major" =~ ^[0-9]+$ ]] \
+      && [ "$mac_major" -ge 26 ] && [ "$clt_major" -lt "$mac_major" ]; then
+      echo "outdated"
+      return 0
+    fi
+  fi
+  echo "ok"
+}
 
 anything_needs_sudo() {
-  xcode-select -p >/dev/null 2>&1 || return 0
+  [ "$(clt_status)" = "ok" ] || return 0
   command -v brew >/dev/null 2>&1 || return 0
   if [ "$WANT_CODEX" = "1" ] && ! command -v codex >/dev/null 2>&1; then return 0; fi
   if [ "$WANT_AGY" = "1" ] && ! command -v agy >/dev/null 2>&1; then return 0; fi
@@ -764,23 +826,42 @@ anything_needs_sudo() {
   return 1
 }
 
+start_sudo_keepalive() {
+  if [ -z "$SUDO_KEEPALIVE_PID" ]; then
+    (
+      while true; do
+        sudo -n true
+        sleep 50
+        kill -0 "$$" 2>/dev/null || exit 0
+      done
+    ) >/dev/null 2>&1 &
+    SUDO_KEEPALIVE_PID=$!
+  fi
+  SUDO_CACHED=1
+}
+
+ensure_sudo_cached() {
+  local reason="${1:-asked once so the rest runs hands-free}"
+  if [ "$SUDO_CACHED" = "1" ]; then
+    return 0
+  fi
+  if sudo -n true >/dev/null 2>&1; then
+    start_sudo_keepalive
+    return 0
+  fi
+  section "AUTHORIZATION"
+  row_info "macOS password" "$reason"
+  echo
+  sudo -v
+  start_sudo_keepalive
+  row_ok "Admin session" "ready for this install"
+}
+
 ensure_sudo_once() {
   if ! anything_needs_sudo; then
     return 0
   fi
-  section "AUTHORIZATION"
-  row_info "macOS password" "asked once upfront so the rest runs hands-free"
-  echo
-  sudo -v
-  (
-    while true; do
-      sudo -n true
-      sleep 50
-      kill -0 "$$" 2>/dev/null || exit 0
-    done
-  ) >/dev/null 2>&1 &
-  SUDO_KEEPALIVE_PID=$!
-  row_ok "Admin session" "ready for this install"
+  ensure_sudo_cached "asked once upfront so the rest runs hands-free"
 }
 
 install_xcode_clt_cmd() {
@@ -806,6 +887,54 @@ install_xcode_clt_cmd() {
   rm -f "$marker"
   xcode-select --install >/dev/null 2>&1 || true
   return 1
+}
+
+refresh_xcode_clt_cmd() {
+  sudo rm -rf /Library/Developer/CommandLineTools
+  install_xcode_clt_cmd
+}
+
+heal_outdated_clt() {
+  local mac_ver
+  mac_ver="$(sw_vers -productVersion 2>/dev/null || echo macOS)"
+  CLT_HEALED_ONCE=1
+  row_warn "Xcode CLT" "outdated for macOS ${mac_ver} — refreshing automatically"
+  ensure_sudo_cached "needed once to replace old Apple developer tools"
+  if run_step "Xcode CLT" "refreshed for macOS ${mac_ver}" refresh_xcode_clt_cmd; then
+    return 0
+  fi
+  warn "Finish the Apple Command Line Tools dialog (or run Software Update), then re-run."
+  return 1
+}
+
+# Run a Homebrew step with automatic in-flight healing if Homebrew reports
+# outdated Command Line Tools (common after macOS upgrades or Migration Assistant).
+run_brew_step() {
+  local label="$1" done_detail="$2"
+  shift 2
+
+  local ec=0
+  if [ "$CLT_HEALED_ONCE" = "0" ]; then
+    SUPPRESS_CLT_ERR=1
+  else
+    SUPPRESS_CLT_ERR=0
+  fi
+  if run_step "$label" "$done_detail" "$@"; then
+    SUPPRESS_CLT_ERR=0
+    return 0
+  else
+    ec=$?
+  fi
+  SUPPRESS_CLT_ERR=0
+
+  if [ "$ec" -eq 42 ] && [ "$CLT_HEALED_ONCE" = "0" ]; then
+    if heal_outdated_clt; then
+      run_step "$label" "$done_detail" "$@"
+      return $?
+    fi
+    return 1
+  fi
+  return "$ec"
 }
 
 install_homebrew_cmd() {
@@ -846,21 +975,49 @@ install_pi_smart_cmd() {
   npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 }
 
+upgrade_pi_smart_cmd() {
+  if brew upgrade pi-coding-agent; then
+    return 0
+  fi
+  if brew list --formula pi-coding-agent >/dev/null 2>&1; then
+    brew link --overwrite pi-coding-agent && return 0
+  fi
+  return 1
+}
+
+upgrade_cask_smart_cmd() {
+  local cask="$1"
+  if brew upgrade --cask "$cask"; then
+    return 0
+  fi
+  # If an unmanaged copy of the app was migrated into /Applications, adopt cleanly.
+  brew install --cask --force "$cask"
+}
+
 ensure_foundation() {
   section "FOUNDATION"
-  local mac_ver free_gb
+  local mac_ver free_gb clt_st
   mac_ver="$(sw_vers -productVersion 2>/dev/null || echo macOS)"
   free_gb="$(disk_free_gb)"
   row_ok "This Mac" "macOS ${mac_ver} · ${ARCH_LABEL} · ${free_gb} GB free"
 
-  if xcode-select -p >/dev/null 2>&1; then
-    row_ok "Xcode CLT" "already installed"
-  else
-    if ! run_step "Xcode CLT" "installed" install_xcode_clt_cmd; then
-      warn "Finish the Apple Command Line Tools dialog, then re-run the same command."
-      exit 1
-    fi
-  fi
+  clt_st="$(clt_status)"
+  case "$clt_st" in
+    ok)
+      row_ok "Xcode CLT" "already installed"
+      ;;
+    outdated|broken)
+      if ! heal_outdated_clt; then
+        exit 1
+      fi
+      ;;
+    *)
+      if ! run_step "Xcode CLT" "installed" install_xcode_clt_cmd; then
+        warn "Finish the Apple Command Line Tools dialog, then re-run the same command."
+        exit 1
+      fi
+      ;;
+  esac
 
   if [ -x "$BREW_BIN" ] || command -v brew >/dev/null 2>&1; then
     local bv
@@ -881,7 +1038,7 @@ ensure_foundation() {
   fi
 
   if [ "$UPGRADE_EXISTING" = "1" ] && command -v brew >/dev/null 2>&1; then
-    run_step "Package catalog" "latest versions ready" brew update || true
+    run_brew_step "Package catalog" "latest versions ready" brew update || true
   fi
 }
 
@@ -895,7 +1052,7 @@ ensure_core_tools() {
       tv="$(short_version "$tool")"
       row_ok "$tool" "already installed${tv:+ · $tv}"
     else
-      run_step "$tool" "installed" brew install "$tool"
+      run_brew_step "$tool" "installed" brew install "$tool"
     fi
   done
 
@@ -905,7 +1062,7 @@ ensure_core_tools() {
   if [ "$nm" -ge "$MIN_NODE_MAJOR" ]; then
     row_ok "Node.js" "already installed · v${nv}"
   else
-    run_step "Node.js" "installed" brew install node
+    run_brew_step "Node.js" "installed" brew install node
   fi
 
   local py_ver
@@ -913,7 +1070,7 @@ ensure_core_tools() {
   if python_meets_min; then
     row_ok "Python" "already installed · ${py_ver}"
   else
-    run_step "Python 3.13" "installed" brew install python@3.13
+    run_brew_step "Python 3.13" "installed" brew install python@3.13
     local py313_bin="${BREW_PREFIX}/opt/python@3.13/libexec/bin"
     if [ -d "$py313_bin" ]; then
       export PATH="${py313_bin}:${PATH}"
@@ -935,22 +1092,29 @@ ensure_harnesses_and_rex() {
   if [ "$WANT_CLAUDE" = "1" ]; then
     if command -v claude >/dev/null 2>&1; then
       if [ "$UPGRADE_EXISTING" = "1" ] && brew_cask_outdated claude-code; then
-        run_step "Claude Code" "updated to latest" brew upgrade --cask claude-code
+        ensure_sudo_cached "needed once for macOS app updates"
+        run_brew_step "Claude Code" "updated to latest" upgrade_cask_smart_cmd claude-code \
+          || record_failure "Claude Code" "brew upgrade --cask claude-code"
       elif [ "$UPGRADE_EXISTING" = "1" ] && ! brew list --cask claude-code >/dev/null 2>&1; then
         run_step "Claude Code" "up to date" claude update || row_ok "Claude Code" "up to date"
       else
         row_ok "Claude Code" "up to date"
       fi
     elif [ "$CLAUDE_VIA" = "brew" ]; then
-      run_step "Claude Code" "installed via Homebrew" brew install --cask claude-code
+      ensure_sudo_cached "needed once for macOS app installs"
+      run_brew_step "Claude Code" "installed via Homebrew" brew install --cask claude-code \
+        || record_failure "Claude Code" "brew install --cask claude-code"
     else
-      run_step "Claude Code" "installed (auto-updating)" install_claude_native_cmd
-      # shellcheck disable=SC2016
-      local local_bin_line='export PATH="$HOME/.local/bin:$PATH"'
-      if [ -d "${HOME}/.local/bin" ]; then
-        export PATH="${HOME}/.local/bin:${PATH}"
-        ensure_line_in_file "${HOME}/.zprofile" "$local_bin_line" || true
-        ensure_line_in_file "${HOME}/.zshrc" "$local_bin_line" || true
+      if run_step "Claude Code" "installed (auto-updating)" install_claude_native_cmd; then
+        # shellcheck disable=SC2016
+        local local_bin_line='export PATH="$HOME/.local/bin:$PATH"'
+        if [ -d "${HOME}/.local/bin" ]; then
+          export PATH="${HOME}/.local/bin:${PATH}"
+          ensure_line_in_file "${HOME}/.zprofile" "$local_bin_line" || true
+          ensure_line_in_file "${HOME}/.zshrc" "$local_bin_line" || true
+        fi
+      else
+        record_failure "Claude Code" "curl -fsSL https://claude.ai/install.sh | bash"
       fi
     fi
   fi
@@ -958,64 +1122,118 @@ ensure_harnesses_and_rex() {
   if [ "$WANT_CODEX" = "1" ]; then
     if command -v codex >/dev/null 2>&1; then
       if [ "$UPGRADE_EXISTING" = "1" ] && brew_cask_outdated codex; then
-        run_step "Codex" "updated to latest" brew upgrade --cask codex
+        ensure_sudo_cached "needed once for macOS app updates"
+        run_brew_step "Codex" "updated to latest" upgrade_cask_smart_cmd codex \
+          || record_failure "Codex" "brew upgrade --cask codex"
       elif [ "$UPGRADE_EXISTING" = "1" ] && ! brew list --cask codex >/dev/null 2>&1 && npm_pkg_outdated "@openai/codex"; then
-        run_step "Codex" "updated to latest" npm install -g "@openai/codex@latest"
+        run_step "Codex" "updated to latest" npm install -g "@openai/codex@latest" \
+          || record_failure "Codex" "npm install -g @openai/codex@latest"
       else
         row_ok "Codex" "up to date"
       fi
     else
-      run_step "Codex" "installed" brew install --cask codex
+      ensure_sudo_cached "needed once for macOS app installs"
+      run_brew_step "Codex" "installed" brew install --cask codex \
+        || record_failure "Codex" "brew install --cask codex"
     fi
   fi
 
   if [ "$WANT_AGY" = "1" ]; then
     if command -v agy >/dev/null 2>&1; then
       if [ "$UPGRADE_EXISTING" = "1" ] && brew_cask_outdated antigravity-cli; then
-        run_step "Antigravity (agy)" "updated to latest" brew upgrade --cask antigravity-cli
+        ensure_sudo_cached "needed once for macOS app updates"
+        run_brew_step "Antigravity (agy)" "updated to latest" upgrade_cask_smart_cmd antigravity-cli \
+          || record_failure "Antigravity (agy)" "brew upgrade --cask antigravity-cli"
       else
         row_ok "Antigravity (agy)" "up to date"
       fi
     else
-      run_step "Antigravity (agy)" "installed" brew install --cask antigravity-cli
+      ensure_sudo_cached "needed once for macOS app installs"
+      run_brew_step "Antigravity (agy)" "installed" brew install --cask antigravity-cli \
+        || record_failure "Antigravity (agy)" "brew install --cask antigravity-cli"
     fi
   fi
 
   if [ "$WANT_PI" = "1" ]; then
     if command -v pi >/dev/null 2>&1; then
       if [ "$UPGRADE_EXISTING" = "1" ] && brew_formula_outdated pi-coding-agent; then
-        run_step "Pi" "updated to latest" brew upgrade pi-coding-agent
+        run_brew_step "Pi" "updated to latest" upgrade_pi_smart_cmd \
+          || record_failure "Pi" "brew upgrade pi-coding-agent"
       elif [ "$UPGRADE_EXISTING" = "1" ] && ! brew list --formula pi-coding-agent >/dev/null 2>&1 && npm_pkg_outdated "@earendil-works/pi-coding-agent"; then
-        run_step "Pi" "updated to latest" npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@latest"
+        run_step "Pi" "updated to latest" npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@latest" \
+          || record_failure "Pi" "npm install -g @earendil-works/pi-coding-agent@latest"
       else
         row_ok "Pi" "up to date"
       fi
     else
-      run_step "Pi" "installed" install_pi_smart_cmd
+      run_brew_step "Pi" "installed" install_pi_smart_cmd \
+        || record_failure "Pi" "brew install pi-coding-agent"
     fi
   fi
 
   if [ "$WITH_REX" = "1" ]; then
     if command -v rex >/dev/null 2>&1; then
       if [ "$UPGRADE_EXISTING" = "1" ] && brew_cask_outdated rex-app; then
-        run_step "Rex terminal" "updated to latest" brew upgrade --cask rex-app
+        ensure_sudo_cached "needed once for macOS app updates"
+        run_brew_step "Rex terminal" "updated to latest" upgrade_cask_smart_cmd rex-app \
+          || record_failure "Rex terminal" "brew upgrade --cask rex-app"
       else
         row_ok "Rex terminal" "up to date · skill wired"
       fi
       rex skill setup >/dev/null 2>&1 || true
     elif [ -d "/Applications/Rex.app" ]; then
       if [ "$UPGRADE_EXISTING" = "1" ] && brew_cask_outdated rex-app; then
-        run_step "Rex terminal" "updated to latest" brew upgrade --cask rex-app
+        ensure_sudo_cached "needed once for macOS app updates"
+        run_brew_step "Rex terminal" "updated to latest" upgrade_cask_smart_cmd rex-app \
+          || record_failure "Rex terminal" "brew upgrade --cask rex-app"
       else
         row_ok "Rex terminal" "up to date in /Applications"
       fi
     else
-      run_step "Rex terminal" "installed" brew install --cask rex-app
-      if command -v rex >/dev/null 2>&1; then
-        rex skill setup >/dev/null 2>&1 || true
+      ensure_sudo_cached "needed once for macOS app installs"
+      if run_brew_step "Rex terminal" "installed" brew install --cask rex-app; then
+        if command -v rex >/dev/null 2>&1; then
+          rex skill setup >/dev/null 2>&1 || true
+        fi
+      else
+        record_failure "Rex terminal" "brew install --cask rex-app"
       fi
     fi
   fi
+}
+
+ensure_git_identity() {
+  local gname gemail
+  gname="$(git config --global user.name 2>/dev/null || true)"
+  gemail="$(git config --global user.email 2>/dev/null || true)"
+  if [ -n "$gname" ] && [ -n "$gemail" ]; then
+    row_ok "Git identity" "${gname} <${gemail}>"
+    return 0
+  fi
+  if command -v gh >/dev/null 2>&1 && gh auth token >/dev/null 2>&1; then
+    local gh_name gh_email gh_login gh_id
+    gh_login="$(gh api user --jq '.login' 2>/dev/null || true)"
+    gh_name="$(gh api user --jq '.name // empty' 2>/dev/null || true)"
+    gh_email="$(gh api user --jq '.email // empty' 2>/dev/null || true)"
+    gh_id="$(gh api user --jq '.id // empty' 2>/dev/null || true)"
+    if [ -z "$gname" ] && [ -n "${gh_name:-$gh_login}" ]; then
+      gname="${gh_name:-$gh_login}"
+      git config --global user.name "$gname" 2>/dev/null || true
+    fi
+    if [ -z "$gemail" ]; then
+      if [ -n "$gh_email" ]; then
+        gemail="$gh_email"
+      elif [ -n "$gh_id" ] && [ -n "$gh_login" ]; then
+        gemail="${gh_id}+${gh_login}@users.noreply.github.com"
+      fi
+      [ -n "$gemail" ] && git config --global user.email "$gemail" 2>/dev/null || true
+    fi
+    if [ -n "$gname" ] && [ -n "$gemail" ]; then
+      row_ok "Git identity" "set from GitHub (${gname} <${gemail}>)"
+      return 0
+    fi
+  fi
+  row_warn "Git identity" "not set yet — run git config --global user.name & user.email"
 }
 
 configure_repo_git_creds() {
@@ -1082,6 +1300,8 @@ hydrate_workspace() {
     gh_user="$(gh api user --jq '.login' 2>/dev/null || echo signed in)"
     row_ok "GitHub auth" "signed in as ${gh_user}"
   fi
+
+  ensure_git_identity
 
   if [ -n "$ORG_REPO" ]; then
     local repo_name="${ORG_REPO#*/}"
@@ -1203,8 +1423,22 @@ print_closing_card() {
 
   echo
   box_top
-  box_row "READY" "finished in ${timing}" "$C_BOLD$C_GREEN" "$C_DIM"
+  if [ "${#FAILED_LABELS[@]}" -gt 0 ]; then
+    box_row "ALMOST READY" "finished in ${timing}" "$C_BOLD$C_YELLOW" "$C_DIM"
+  else
+    box_row "READY" "finished in ${timing}" "$C_BOLD$C_GREEN" "$C_DIM"
+  fi
   box_sep
+
+  if [ "${#FAILED_LABELS[@]}" -gt 0 ]; then
+    box_row "NEEDS ATTENTION" "${#FAILED_LABELS[@]} item(s) to retry" "$C_BOLD$C_YELLOW" "$C_DIM"
+    local fi_idx=0
+    while [ "$fi_idx" -lt "${#FAILED_LABELS[@]}" ]; do
+      box_row "✗ ${FAILED_LABELS[$fi_idx]}" "${FAILED_HINTS[$fi_idx]}" "$C_YELLOW" "$C_DIM"
+      fi_idx=$((fi_idx + 1))
+    done
+    box_sep
+  fi
 
   if [ -n "$ORG_REPO" ]; then
     local repo_name="${ORG_REPO#*/}"
