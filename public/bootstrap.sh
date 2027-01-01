@@ -960,6 +960,44 @@ ensure_harnesses_and_rex() {
   fi
 }
 
+configure_repo_git_creds() {
+  local dir="$1"
+  [ -d "$dir/.git" ] || [ -f "$dir/.git" ] || return 0
+  # Clear macOS's inherited system osxkeychain helper first so background git
+  # fetches/pulls never interrupt sessions with Keychain password popups.
+  git -C "$dir" config --local --replace-all credential.helper '' 2>/dev/null || true
+  if command -v gh >/dev/null 2>&1 && gh auth token >/dev/null 2>&1; then
+    git -C "$dir" config --local --add credential.helper '!gh auth git-credential' 2>/dev/null || true
+  else
+    git -C "$dir" config --local --add credential.helper store 2>/dev/null || true
+  fi
+}
+
+configure_workspace_git_creds() {
+  local egregore_dir="$1"
+  local parent_dir
+  parent_dir="$(dirname "$egregore_dir")"
+
+  configure_repo_git_creds "$egregore_dir"
+  if [ -d "${egregore_dir}/memory/.git" ] || [ -f "${egregore_dir}/memory/.git" ]; then
+    configure_repo_git_creds "${egregore_dir}/memory"
+  fi
+  if command -v jq >/dev/null 2>&1 && [ -f "${egregore_dir}/egregore.json" ]; then
+    local repo_name
+    while IFS= read -r repo_name; do
+      [ -n "$repo_name" ] || continue
+      if [ -d "${parent_dir}/${repo_name}/.git" ]; then
+        configure_repo_git_creds "${parent_dir}/${repo_name}"
+      fi
+    done < <(jq -r '.repos[]? | if type == "string" then . else .name // empty end' "${egregore_dir}/egregore.json" 2>/dev/null || true)
+  fi
+  if command -v gh >/dev/null 2>&1 && gh auth token >/dev/null 2>&1; then
+    row_ok "Git credentials" "using gh (macOS Keychain prompts disabled)"
+  else
+    row_ok "Git credentials" "repo-local store (macOS Keychain prompts disabled)"
+  fi
+}
+
 hydrate_workspace() {
   if [ -z "$ORG_REPO" ] && [ "$CREATE_NEW" = "0" ]; then
     return 0
@@ -1004,6 +1042,7 @@ hydrate_workspace() {
     fi
 
     if [ -f "${target_dir}/egregore.json" ]; then
+      configure_workspace_git_creds "$target_dir"
       if [ "$WANT_CODEX" = "1" ]; then
         run_step "Codex harness" "wired" npx -y create-egregore@latest --add-harness codex --instance "$target_dir" || true
       fi
