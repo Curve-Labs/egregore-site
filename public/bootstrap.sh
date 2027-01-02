@@ -150,6 +150,10 @@ cleanup() {
   if [ -n "$SUDO_KEEPALIVE_PID" ]; then
     kill "$SUDO_KEEPALIVE_PID" >/dev/null 2>&1 || true
   fi
+  if [ "${CLT_REFRESHING:-0}" = "1" ]; then
+    CLT_REFRESHING=0
+    restore_old_clt -n >/dev/null 2>&1 || true
+  fi
   if [ -n "$STEP_TMP_DIR" ] && [ -d "$STEP_TMP_DIR" ]; then
     rm -rf "$STEP_TMP_DIR" >/dev/null 2>&1 || true
   fi
@@ -319,8 +323,14 @@ to_lower() {
   printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
 }
 
+# Whether there is a terminal to ask in. /dev/tty looks readable even without
+# one, as in automation, and only opening it tells.
+has_terminal() {
+  { : < /dev/tty; } 2>/dev/null
+}
+
 has_tty_input() {
-  [ -t 0 ] || [ -r /dev/tty ]
+  [ -t 0 ] || has_terminal
 }
 
 can_prompt() {
@@ -330,7 +340,7 @@ can_prompt() {
 read_tty() {
   if [ -t 0 ]; then
     read -r "$1" || true
-  elif [ -r /dev/tty ]; then
+  elif has_terminal; then
     read -r "$1" < /dev/tty || true
   fi
 }
@@ -889,34 +899,63 @@ ensure_sudo_once() {
   ensure_sudo_cached "asked once upfront so the rest runs hands-free"
 }
 
-install_xcode_clt_cmd() {
-  local marker="/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress"
-  touch "$marker"
-  local label=""
-  label="$(softwareupdate -l 2>/dev/null \
-    | grep -E '^\* Label: Command Line Tools' \
-    | head -n 1 \
-    | sed 's/^\* Label: //')"
-  if [ -z "$label" ]; then
-    label="$(softwareupdate -l 2>/dev/null \
-      | grep -E 'Command Line Tools' \
-      | head -n 1 \
-      | sed 's/^[[:space:]]*\* //; s/^Label: //')"
-  fi
+CLT_DIR="/Library/Developer/CommandLineTools"
+CLT_MARKER="/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress"
 
-  if [ -n "$label" ]; then
-    softwareupdate -i "$label" --verbose
-    rm -f "$marker"
-    return 0
-  fi
-  rm -f "$marker"
-  xcode-select --install >/dev/null 2>&1 || true
-  return 1
+# The newest Command Line Tools Apple offers this Mac, or nothing. Apple lists
+# them only while the marker file exists.
+offered_clt_label() {
+  softwareupdate -l 2>/dev/null \
+    | grep -E 'Label: Command Line Tools' \
+    | sed 's/^.*Label: //' \
+    | sort -V | tail -n 1
 }
 
+# Installing needs an administrator. Without sudo, softwareupdate asks for the
+# password itself, hidden behind the progress line.
+install_xcode_clt_cmd() {
+  local label="" ec=0
+  touch "$CLT_MARKER"
+  label="$(offered_clt_label || true)"
+  if [ -n "$label" ]; then
+    sudo softwareupdate -i "$label" --verbose || ec=$?
+  else
+    xcode-select --install >/dev/null 2>&1 || true
+    ec=1
+  fi
+  rm -f "$CLT_MARKER"
+  return "$ec"
+}
+
+clt_complete() {
+  [ -x "${CLT_DIR}/usr/bin/git" ] && [ -x "${CLT_DIR}/usr/bin/clang" ] \
+    && [ -e "${CLT_DIR}/SDKs/MacOSX.sdk" ]
+}
+
+# Puts the tools set aside back. Arguments go to sudo: -n when it can't ask.
+restore_old_clt() {
+  local aside="${CLT_DIR}.before-egregore"
+  [ -d "$aside" ] || return 0
+  sudo "$@" rm -rf "$CLT_DIR" && sudo "$@" mv "$aside" "$CLT_DIR"
+}
+
+# The old tools are set aside, not deleted, and come back if no complete
+# replacement arrives. A run cut short can have left them aside: then they are
+# still the ones to keep.
 refresh_xcode_clt_cmd() {
-  sudo rm -rf /Library/Developer/CommandLineTools
-  install_xcode_clt_cmd
+  local aside="${CLT_DIR}.before-egregore"
+  if [ -d "$aside" ] && ! clt_complete; then
+    sudo rm -rf "$CLT_DIR"
+  elif [ -d "$CLT_DIR" ]; then
+    sudo rm -rf "$aside"
+    sudo mv "$CLT_DIR" "$aside"
+  fi
+  if install_xcode_clt_cmd && clt_complete; then
+    sudo rm -rf "$aside"
+    return 0
+  fi
+  restore_old_clt
+  return 1
 }
 
 heal_outdated_clt() {
@@ -925,9 +964,12 @@ heal_outdated_clt() {
   CLT_HEALED_ONCE=1
   row_warn "Xcode CLT" "outdated for macOS ${mac_ver} — refreshing automatically"
   ensure_sudo_cached "needed once to replace old Apple developer tools"
+  CLT_REFRESHING=1
   if run_step "Xcode CLT" "refreshed for macOS ${mac_ver}" refresh_xcode_clt_cmd; then
+    CLT_REFRESHING=0
     return 0
   fi
+  CLT_REFRESHING=0
   warn "Finish the Apple Command Line Tools dialog (or run Software Update), then re-run."
   return 1
 }
@@ -1037,7 +1079,7 @@ ensure_foundation() {
       fi
       ;;
     *)
-      if ! run_step "Xcode CLT" "installed" install_xcode_clt_cmd; then
+      if ! run_step "Xcode CLT" "installed" refresh_xcode_clt_cmd; then
         warn "Finish the Apple Command Line Tools dialog, then re-run the same command."
         exit 1
       fi
@@ -1121,7 +1163,8 @@ ensure_harnesses_and_rex() {
         run_brew_step "Claude Code" "updated to latest" upgrade_cask_smart_cmd claude-code \
           || record_failure "Claude Code" "brew upgrade --cask claude-code"
       elif [ "$UPGRADE_EXISTING" = "1" ] && ! brew list --cask claude-code >/dev/null 2>&1; then
-        run_step "Claude Code" "up to date" claude update || row_ok "Claude Code" "up to date"
+        run_step "Claude Code" "up to date" claude update \
+          || record_failure "Claude Code" "claude update"
       else
         row_ok "Claude Code" "up to date"
       fi
@@ -1261,9 +1304,30 @@ ensure_git_identity() {
   row_warn "Git identity" "not set yet — run git config --global user.name & user.email"
 }
 
+is_github_url() {
+  [[ "$1" =~ ^(https?://([^@/]*@)?github\.com/|git@github\.com:|ssh://git@github\.com/) ]]
+}
+
+# Not ours to set: a repository that isn't on GitHub, where gh can't answer, or
+# one where the person chose a helper. Earlier versions wrote "store".
+keeps_own_git_creds() {
+  local dir="$1" origin="" helper=""
+  origin="$(git -C "$dir" remote get-url origin 2>/dev/null || true)"
+  if [ -n "$origin" ] && ! is_github_url "$origin"; then return 0; fi
+  if git -C "$dir" config --local --get-regexp '^credential\..+\.helper$' >/dev/null 2>&1; then return 0; fi
+  while IFS= read -r helper; do
+    case "$helper" in
+      ""|store|"!gh auth git-credential") ;;
+      *) return 0 ;;
+    esac
+  done < <(git -C "$dir" config --local --get-all credential.helper 2>/dev/null || true)
+  return 1
+}
+
 configure_repo_git_creds() {
   local dir="$1"
   [ -d "$dir/.git" ] || [ -f "$dir/.git" ] || return 0
+  if keeps_own_git_creds "$dir"; then return 0; fi
   # Clear macOS's inherited system osxkeychain helper first so background git
   # fetches/pulls never interrupt sessions with Keychain password popups.
   git -C "$dir" config --local --replace-all credential.helper '' 2>/dev/null || true
@@ -1440,9 +1504,27 @@ resolve_org_workspace_shell() {
   printf '%s' "${WORKSPACE_DIR}/${safe_slug}-${safe_owner:-org}-${repo_lc}/${repo_name}"
 }
 
+# gh can be signed in without Git knowing about it, as after choosing SSH in
+# gh auth login. Use its sign-in for github.com; elsewhere Git uses whatever the
+# person has set up. A GitHub project listed by its SSH address gets the same
+# when this Mac has no key for it, as a new one doesn't.
 clone_repo_quiet_cmd() {
   local url="$1" dest="$2"
-  GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 git clone -- "$url" "$dest"
+  if [[ "$url" != https://github.com/* ]]; then
+    if GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -oBatchMode=yes}" \
+      git clone -- "$url" "$dest"; then return 0; fi
+    case "$url" in
+      git@github.com:*)       url="https://github.com/${url#git@github.com:}" ;;
+      ssh://git@github.com/*) url="https://github.com/${url#ssh://git@github.com/}" ;;
+      *) return 1 ;;
+    esac
+    gh auth token >/dev/null 2>&1 || return 1
+  elif ! gh auth token >/dev/null 2>&1; then
+    GIT_TERMINAL_PROMPT=0 git clone -- "$url" "$dest"
+    return
+  fi
+  GIT_TERMINAL_PROMPT=0 git -c credential.https://github.com.helper= \
+    -c 'credential.https://github.com.helper=!gh auth git-credential' clone -- "$url" "$dest"
 }
 
 ensure_memory_symlink_shell() {
@@ -1502,7 +1584,7 @@ hydrate_managed_repos_shell() {
           configure_repo_git_creds "$mem_dir"
           ensure_memory_symlink_shell "$egregore_dir" "$mem_dir_name"
         else
-          record_failure "Shared memory" "egregore hydrate"
+          record_failure "Shared memory" "run this command again"
         fi
       fi
     fi
@@ -1554,7 +1636,7 @@ hydrate_managed_repos_shell() {
       if run_step "Project: ${dir_name}" "cloned" clone_repo_quiet_cmd "$url" "$repo_dir"; then
         configure_repo_git_creds "$repo_dir"
       else
-        record_failure "Project: ${dir_name}" "egregore hydrate"
+        record_failure "Project: ${dir_name}" "run this command again"
       fi
     fi
   done < <(jq -r '.repos[]? | (if type == "string" then [., "", "", ""] else [(.name // ""), (.owner // ""), (.repo // ""), (.url // "")] end) | map(tostring | gsub("[|\r\n]"; "")) | join("|")' "${egregore_dir}/egregore.json" 2>/dev/null || true)
@@ -1569,8 +1651,10 @@ wire_workspace_harnesses() {
   if [ "$WANT_PI" = "1" ]; then
     run_step "Pi harness" "wired" npx -y create-egregore@latest --add-harness pi --instance "$target_dir" || true
   fi
-  if [ "$WANT_AGY" = "1" ] && command -v agy >/dev/null 2>&1 && [ -x "${target_dir}/bin/egregore-mcp.sh" ]; then
-    run_step "Antigravity MCP" "bound" agy mcp add egregore -- "${target_dir}/bin/egregore-mcp.sh" --root "$target_dir" --harness antigravity || true
+  # Antigravity has one connection for the whole Mac. The launcher points it at
+  # the Egregore being opened; connecting it here would leave the last one.
+  if [ "$WANT_AGY" = "1" ]; then
+    row_info "Antigravity" "start it with egregore --agy (Egregore 0.24 or newer)"
   fi
 }
 
@@ -1598,10 +1682,10 @@ link_single_org() {
   else
     row_info "Joining ${owner_repo}" "into ${parent_dir/#$HOME/~}/"
     echo
-    if [ -r /dev/tty ]; then
-      (cd "$parent_dir" && npx -y create-egregore@latest join "$owner_repo" --no-autolaunch --no-screens < /dev/tty) || record_failure "Join: ${owner_repo}" "npx -y create-egregore@latest join ${owner_repo}"
+    if has_terminal; then
+      (cd "$parent_dir" && npx -y create-egregore@latest join "$owner_repo" --no-autolaunch --no-screens < /dev/tty) || record_failure "Join: ${owner_repo}" "run this command again"
     else
-      (cd "$parent_dir" && npx -y create-egregore@latest join "$owner_repo" --no-autolaunch --no-screens) || record_failure "Join: ${owner_repo}" "npx -y create-egregore@latest join ${owner_repo}"
+      (cd "$parent_dir" && npx -y create-egregore@latest join "$owner_repo" --no-autolaunch --no-screens) || record_failure "Join: ${owner_repo}" "run this command again"
     fi
     # Re-resolve in case create-egregore redirected into an alternate folder name
     if [ ! -f "${target_dir}/egregore.json" ]; then
@@ -1620,42 +1704,72 @@ link_single_org() {
 
 discover_and_link_all_orgs() {
   if ! command -v gh >/dev/null 2>&1 || ! gh auth token >/dev/null 2>&1; then
-    row_warn "Discovery" "sign into GitHub first (gh auth login), then run egregore link"
+    row_warn "Discovery" "sign into GitHub first (gh auth login), then run this command again"
     return 0
   fi
   if ! command -v jq >/dev/null 2>&1; then
-    row_warn "Discovery" "jq is required for GitHub scanning — install jq and run egregore link"
+    row_warn "Discovery" "jq is required for GitHub scanning — install jq, then run this command again"
     return 0
   fi
 
   local found_repos=() found_names=() found_slugs=()
   local full_name
   row_info "Scanning GitHub" "finding all Egregores you belong to…"
-  while IFS= read -r full_name; do
-    [ -n "$full_name" ] || continue
-    local cfg_json=""
-    cfg_json="$(gh api "repos/${full_name}/contents/egregore.json" --jq '.content' 2>/dev/null | tr -d '\n' | decode_base64 || true)"
-    [ -n "$cfg_json" ] || continue
-    local org_name slug mem_repo schema_ver
-    org_name="$(jq -r '.org_name // empty' <<< "$cfg_json" 2>/dev/null || true)"
-    slug="$(jq -r '.slug // empty' <<< "$cfg_json" 2>/dev/null || true)"
-    mem_repo="$(jq -r '.memory_repo // empty' <<< "$cfg_json" 2>/dev/null || true)"
-    schema_ver="$(jq -r '.schema_version // empty' <<< "$cfg_json" 2>/dev/null || true)"
-    if [ -n "$org_name" ] || [ -n "$slug" ] || [ -n "$mem_repo" ] || [ -n "$schema_ver" ]; then
-      found_repos+=("$full_name")
-      found_names+=("${org_name:-$full_name}")
-      found_slugs+=("$slug")
+  # One request covers 100 repositories and their egregore.json, so every
+  # repository is checked, however many there are.
+  local listing="" page="" after="null" incomplete=0 org_name slug
+  # shellcheck disable=SC2016
+  local query='
+    query($after: String) {
+      viewer {
+        repositories(
+          first: 100, after: $after,
+          affiliations: [OWNER, COLLABORATOR, ORGANIZATION_MEMBER],
+          ownerAffiliations: [OWNER, COLLABORATOR, ORGANIZATION_MEMBER]
+        ) {
+          pageInfo { hasNextPage endCursor }
+          nodes {
+            name nameWithOwner isArchived
+            object(expression: "HEAD:egregore.json") { ... on Blob { text } }
+          }
+        }
+      }
+    }'
+  while [ -n "$after" ]; do
+    # gh fails when GitHub leaves something out, and still prints the rest.
+    page="$(gh api graphql -f query="$query" -F after="$after" 2>/dev/null || true)"
+    if ! after="$(jq -er '.data.viewer.repositories.pageInfo
+      | if .hasNextPage then (.endCursor // error("no cursor")) else "" end' <<< "$page" 2>/dev/null)"; then
+      row_warn "Discovery" "GitHub didn't answer — run this command again"
+      record_failure "Find your Egregores" "run this command again"
+      return 0
     fi
-  done < <(gh api --paginate "/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member" 2>/dev/null \
-    | jq -s 'add // [] | map(select(.archived == false and ((.name | test("-memory$"; "i")) | not)))
-      | sort_by(
-          if (.name | ascii_downcase) == "egregore" then 0
-          elif (.name | test("^egregore-(site|videos|security|emissary)"; "i")) then 4
-          elif (.name | test("egregore"; "i")) then 1
-          elif (.name | ascii_downcase) == (.owner.login | ascii_downcase) then 2
-          else 3 end
-        )
-      | .[:40][] | .full_name' -r 2>/dev/null || true)
+    if jq -e '(.errors // []) | length > 0' <<< "$page" >/dev/null 2>&1; then incomplete=1; fi
+    listing="${listing}${page}"
+  done
+  while IFS='|' read -r full_name org_name slug; do
+    [ -n "$full_name" ] || continue
+    found_repos+=("$full_name")
+    found_names+=("${org_name:-$full_name}")
+    found_slugs+=("$slug")
+  done < <(jq -rs '
+    # The owner/name a memory_repo value points at: an address, owner/name or a name.
+    def full($owner): tostring | sub("/+$"; "") | sub("\\.git$"; "") | [scan("[^/:]+")] | .[-2:]
+      | (if length == 1 then [$owner] + . else . end) | join("/") | ascii_downcase;
+    [ .[].data.viewer.repositories.nodes[]?
+      | select(. != null and (.isArchived | not) and .object.text != null)
+      | .nameWithOwner as $repo | (.object.text | fromjson? // empty)
+      | select(type == "object" and (.org_name or .slug or .memory_repo or .schema_version))
+      | {repo: $repo, name: (.org_name // ""), slug: (.slug // ""),
+         memory: ((.memory_repo // "") | full($repo | split("/")[0]))} ]
+    | [.[] | select(.memory != (.repo | ascii_downcase)) | .memory] as $memories
+    | .[] | select((.repo | ascii_downcase) as $repo | $memories | index($repo) | not)
+    | [.repo, .name, .slug] | map(tostring | gsub("[|\r\n]"; "")) | join("|")' <<< "$listing" 2>/dev/null || true)
+
+  if [ "$incomplete" = "1" ]; then
+    row_warn "Discovery" "GitHub left some repositories out — an organization may need you to sign in"
+    record_failure "Find all Egregores" "gh auth refresh, then run this again"
+  fi
 
   if [ "${#found_repos[@]}" -eq 0 ]; then
     row_warn "Egregores found" "none detected on GitHub yet — use --org <owner/repo> or --new"
@@ -1699,7 +1813,7 @@ hydrate_workspace() {
   if [ "$SKIP_AUTH" = "0" ] && ! gh auth token >/dev/null 2>&1; then
     row_info "GitHub sign-in" "opening browser login via gh…"
     echo
-    if [ -r /dev/tty ]; then
+    if has_terminal; then
       gh auth login < /dev/tty
     else
       gh auth login
@@ -1719,7 +1833,7 @@ hydrate_workspace() {
   elif [ "$CREATE_NEW" = "1" ]; then
     row_info "New Egregore" "launching setup in ${WORKSPACE_DIR}"
     echo
-    if [ -r /dev/tty ]; then
+    if has_terminal; then
       (cd "$WORKSPACE_DIR" && npx -y create-egregore@latest --open < /dev/tty)
     else
       (cd "$WORKSPACE_DIR" && npx -y create-egregore@latest --open)
@@ -1787,7 +1901,7 @@ run_guided_auth_sprint() {
     echo
     printf '    %s[%d/%d]%s %s  %s\n' "$C_CYAN" "$i" "$total" "$C_RESET" "$(bold "$label")" "$(dim "$hint")"
     if prompt_yn "Launch ${label} now?" "y"; then
-      if [ -r /dev/tty ]; then
+      if has_terminal; then
         "$cmd" < /dev/tty || true
       else
         "$cmd" || true
@@ -1865,7 +1979,7 @@ print_closing_card() {
   if [ -n "$ORG_REPO" ] || [ "$LINK_ALL" = "1" ] || [ "$CREATE_NEW" = "1" ]; then
     box_row "→ Open a new terminal (or Rex) and run: egregore" "" "$C_CYAN"
   else
-    box_row "→ Next: egregore link  (or cd ~/dev && npx -y create-egregore@latest)" "" "$C_CYAN"
+    box_row "→ Next: run this again with --link, or npx -y create-egregore@latest" "" "$C_CYAN"
   fi
   box_bot
   printf '  %sFull install log: %s%s\n\n' "$C_DIM" "$LOG_FILE" "$C_RESET"
