@@ -32,6 +32,7 @@ WITH_REX=""            # "" = ask/default, "1" = install, "0" = skip
 CLAUDE_VIA="native"    # "native" (auto-updates) or "brew" (cask)
 HARNESSES_ARG=""       # comma-separated: claude,codex,agy,pi,none,all
 ORG_REPO=""            # --org owner/repo (join / hydrate existing org)
+LINK_ALL=0             # --link (discover & link all your Egregores + projects)
 CREATE_NEW=0           # --new (launch create-egregore --open)
 WORKSPACE_DIR="${HOME}/dev"
 
@@ -44,6 +45,7 @@ SUPPRESS_CLT_ERR=0
 CLT_HEALED_ONCE=0
 FAILED_LABELS=()
 FAILED_HINTS=()
+LINKED_PATHS=()
 START_EPOCH="$(date +%s)"
 
 # ── Palette & TUI Primitives ───────────────────────────────────────
@@ -285,9 +287,10 @@ Options:
   --with-rex               Install Rex terminal multiplexer (brew cask rex-app)
   --no-rex                 Skip Rex installation
   --claude-via <mode>      Claude Code install channel: native (default) or brew
-  --org <owner/repo>       After deps install, join/hydrate this Egregore instance
+  --org <owner/repo>       After deps install, join/hydrate this Egregore + its projects
+  --link                   Discover & bring all your Egregores + projects onto this Mac
   --new                    After deps install, create a new Egregore (create-egregore)
-  --workspace-dir <path>   Parent folder for Egregore repos (default: ~/dev)
+  --workspace-dir <path>   Root folder for Egregore workspaces (default: ~/dev/<org>/)
   --skip-auth              Skip interactive gh login and harness Auth Sprint prompts
   --no-upgrade             Skip upgrading already-installed harnesses to latest
   --check                  Read-only machine readiness report (no changes)
@@ -298,7 +301,10 @@ Options:
   -h, --help               Show this help
 
 Examples:
-  # Brand-new MacBook Pro with full stack + org hydration:
+  # Brand-new MacBook Pro — bring all your Egregores + projects automatically:
+  curl -fsSL https://egregore.xyz/bootstrap | bash -s -- --all --link
+
+  # Brand-new MacBook Pro with full stack + one specific org:
   curl -fsSL https://egregore.xyz/bootstrap | bash -s -- --all --org acme-org/egregore
 
   # Preview everything without modifying the machine:
@@ -389,6 +395,10 @@ while [ "$#" -gt 0 ]; do
       ORG_REPO="${1#--org=}"
       shift
       ;;
+    --link)
+      LINK_ALL=1
+      shift
+      ;;
     --new)
       CREATE_NEW=1
       shift
@@ -447,8 +457,23 @@ case "$CLAUDE_VIA" in
   *) err "Invalid --claude-via value: $CLAUDE_VIA (expected native or brew)"; exit 2 ;;
 esac
 
-if [ -n "$ORG_REPO" ] && [[ "$ORG_REPO" != */* ]]; then
-  err "--org must be in <owner>/<repo> format (got: $ORG_REPO)"
+validate_owner_repo() {
+  local val="$1"
+  [[ "$val" =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?/[A-Za-z0-9._-]+$ ]] || return 1
+  local repo_part="${val#*/}"
+  case "$repo_part" in
+    "."|".."|-*) return 1 ;;
+  esac
+  return 0
+}
+
+if [ -n "$ORG_REPO" ] && ! validate_owner_repo "$ORG_REPO"; then
+  err "--org must be a valid <owner>/<repo> (got: $ORG_REPO)"
+  exit 2
+fi
+
+if [ -n "$ORG_REPO" ] && [ "$LINK_ALL" = "1" ]; then
+  err "Cannot combine --org and --link; pick one."
   exit 2
 fi
 
@@ -1259,13 +1284,19 @@ configure_workspace_git_creds() {
     configure_repo_git_creds "${egregore_dir}/memory"
   fi
   if command -v jq >/dev/null 2>&1 && [ -f "${egregore_dir}/egregore.json" ]; then
-    local repo_name
-    while IFS= read -r repo_name; do
-      [ -n "$repo_name" ] || continue
-      if [ -d "${parent_dir}/${repo_name}/.git" ]; then
-        configure_repo_git_creds "${parent_dir}/${repo_name}"
+    local raw_entry dir_name
+    while IFS= read -r raw_entry; do
+      [ -n "$raw_entry" ] || continue
+      raw_entry="${raw_entry%/}"
+      dir_name="${raw_entry##*/}"
+      dir_name="${dir_name%.git}"
+      case "$dir_name" in
+        ""|"."|".."|-*|*/*) continue ;;
+      esac
+      if [ -d "${parent_dir}/${dir_name}/.git" ] || [ -f "${parent_dir}/${dir_name}/.git" ]; then
+        configure_repo_git_creds "${parent_dir}/${dir_name}"
       fi
-    done < <(jq -r '.repos[]? | if type == "string" then . else .name // empty end' "${egregore_dir}/egregore.json" 2>/dev/null || true)
+    done < <(jq -r '.repos[]? | if type == "string" then . else .name // .repo // .url // empty end' "${egregore_dir}/egregore.json" 2>/dev/null || true)
   fi
   if command -v gh >/dev/null 2>&1 && gh auth token >/dev/null 2>&1; then
     row_ok "Git credentials" "using gh (macOS Keychain prompts disabled)"
@@ -1274,8 +1305,386 @@ configure_workspace_git_creds() {
   fi
 }
 
+decode_base64() {
+  base64 -D 2>/dev/null || base64 --decode 2>/dev/null || true
+}
+
+sanitize_slug() {
+  local cleaned
+  cleaned="$(to_lower "$1" | sed 's/[^a-z0-9._-]/-/g; s/^[.-]*//; s/[.-]*$//')"
+  case "$cleaned" in
+    ""|"."|"..") echo "" ;;
+    *)           echo "$cleaned" ;;
+  esac
+}
+
+is_safe_remote_url_shell() {
+  local u="$1"
+  [ -n "$u" ] || return 1
+  case "$u" in
+    -*|*[[:space:]]*) return 1 ;;
+    https://*/*)
+      local rest="${u#https://}"
+      local auth="${rest%%/*}"
+      # Reject embedded credentials (https://user:token@...) or query/fragment
+      case "$auth" in *@*) return 1 ;; esac
+      case "$u" in *\?*|*#*) return 1 ;; esac
+      return 0
+      ;;
+    ssh://*/*)
+      case "$u" in *\?*|*#*) return 1 ;; esac
+      return 0
+      ;;
+    git@*:*/*)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+# Verify whether <dir>/egregore.json belongs to the exact target owner/repo.
+config_matches_org_shell() {
+  local dir="$1" owner_lc="$2" repo_lc="$3" slug_lc="${4:-}"
+  [ -f "${dir}/egregore.json" ] && command -v jq >/dev/null 2>&1 || return 1
+
+  local cfg_org cfg_repo cfg_slug
+  cfg_org="$(to_lower "$(jq -r '.github_org // empty' "${dir}/egregore.json" 2>/dev/null || true)")"
+  cfg_repo="$(to_lower "$(jq -r '.repo_name // empty' "${dir}/egregore.json" 2>/dev/null || true)")"
+  [ -n "$cfg_repo" ] || cfg_repo="$(to_lower "$(basename "$dir")")"
+  cfg_slug="$(to_lower "$(jq -r '.slug // empty' "${dir}/egregore.json" 2>/dev/null || true)")"
+
+  if [ -n "$cfg_org" ] && [ -n "$owner_lc" ]; then
+    [ "$cfg_org" = "$owner_lc" ] || return 1
+    if [ -n "$cfg_repo" ] && [ -n "$repo_lc" ]; then
+      [ "$cfg_repo" = "$repo_lc" ] || return 1
+    fi
+    return 0
+  fi
+
+  if [ -n "$cfg_slug" ] && [ -n "$slug_lc" ] && [ "$cfg_slug" = "$slug_lc" ]; then
+    if [ -n "$cfg_repo" ] && [ -n "$repo_lc" ]; then
+      [ "$cfg_repo" = "$repo_lc" ] || return 1
+    fi
+    return 0
+  fi
+  return 1
+}
+
+# Non-breaking workspace directory resolution:
+# 1. Existing registered instance in ~/.egregore/instances.json (strict owner+repo match)
+# 2. Existing clean org folder: <WORKSPACE_DIR>/<slug>/<repo> (verified owner+repo match)
+# 3. Existing legacy flat folder: <WORKSPACE_DIR>/<repo> (only if exact same org+repo!)
+# 4. Fresh install: first unoccupied clean org folder (<slug> or <slug>-<owner>)
+resolve_org_workspace_shell() {
+  local owner="$1" repo_name="$2" slug_hint="${3:-}"
+  local owner_lc repo_lc slug_lc safe_slug safe_owner
+  owner_lc="$(to_lower "$owner")"
+  repo_lc="$(to_lower "$repo_name")"
+  safe_owner="$(sanitize_slug "$owner_lc")"
+  slug_lc="$(to_lower "${slug_hint:-}")"
+  safe_slug="$(sanitize_slug "$slug_lc")"
+  if [ -z "$safe_slug" ]; then
+    if [ "$repo_lc" = "egregore" ]; then
+      safe_slug="$safe_owner"
+    else
+      safe_slug="$(sanitize_slug "${owner_lc}-${repo_lc}")"
+    fi
+  fi
+  [ -n "$safe_slug" ] || safe_slug="$repo_lc"
+
+  local instances_file="${HOME}/.egregore/instances.json"
+  if command -v jq >/dev/null 2>&1 && [ -f "$instances_file" ]; then
+    local inst_path
+    while IFS= read -r inst_path; do
+      [ -n "$inst_path" ] && [ -f "${inst_path}/egregore.json" ] || continue
+      if config_matches_org_shell "$inst_path" "$owner_lc" "$repo_lc" "$slug_lc"; then
+        printf '%s' "$inst_path"
+        return 0
+      fi
+    done < <(jq -r '(if type == "array" then . else .instances // [] end)[] | .path // empty' "$instances_file" 2>/dev/null || true)
+  fi
+
+  local cand_folders=("$safe_slug")
+  if [ -n "$safe_owner" ] && [ "$safe_owner" != "$safe_slug" ]; then
+    cand_folders+=("${safe_slug}-${safe_owner}")
+  fi
+  if [ -n "$safe_owner" ] && [ "$repo_lc" != "egregore" ]; then
+    cand_folders+=("${safe_owner}-${repo_lc}")
+  fi
+
+  local f
+  for f in "${cand_folders[@]}"; do
+    local cand_dir="${WORKSPACE_DIR}/${f}/${repo_name}"
+    if config_matches_org_shell "$cand_dir" "$owner_lc" "$repo_lc" "$slug_lc"; then
+      printf '%s' "$cand_dir"
+      return 0
+    fi
+  done
+
+  local flat_egregore="${WORKSPACE_DIR}/${repo_name}"
+  if config_matches_org_shell "$flat_egregore" "$owner_lc" "$repo_lc" "$slug_lc"; then
+    printf '%s' "$flat_egregore"
+    return 0
+  fi
+
+  for f in "${cand_folders[@]}"; do
+    local fresh_dir="${WORKSPACE_DIR}/${f}/${repo_name}"
+    if [ ! -e "$fresh_dir" ]; then
+      printf '%s' "$fresh_dir"
+      return 0
+    fi
+  done
+
+  printf '%s' "${WORKSPACE_DIR}/${safe_slug}-${safe_owner:-org}-${repo_lc}/${repo_name}"
+}
+
+clone_repo_quiet_cmd() {
+  local url="$1" dest="$2"
+  GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 git clone -- "$url" "$dest"
+}
+
+ensure_memory_symlink_shell() {
+  local egregore_dir="$1" mem_dir_name="$2"
+  local mem_link="${egregore_dir}/memory"
+  if [ -L "$mem_link" ]; then
+    if [ -e "$mem_link" ]; then
+      return 0
+    fi
+    rm -f "$mem_link" 2>/dev/null || true
+  elif [ -e "$mem_link" ]; then
+    return 0
+  fi
+  ln -s "../${mem_dir_name}" "$mem_link" 2>/dev/null || true
+}
+
+# Clone any missing sibling shared memory + project repos declared in
+# egregore.json (supports same-org names, cross-org "owner/repo", and
+# explicit {name, owner|repo|url} objects). Uses non-whitespace "|" delimiter
+# so empty fields never collapse under Bash 3.2 IFS splitting.
+hydrate_managed_repos_shell() {
+  local egregore_dir="$1"
+  command -v jq >/dev/null 2>&1 || return 0
+  [ -f "${egregore_dir}/egregore.json" ] || return 0
+
+  local parent_dir default_org mem_raw
+  parent_dir="$(dirname "$egregore_dir")"
+  default_org="$(jq -r '.github_org // empty' "${egregore_dir}/egregore.json" 2>/dev/null || true)"
+  mem_raw="$(jq -r '.memory_repo // empty' "${egregore_dir}/egregore.json" 2>/dev/null || true)"
+
+  # 1. Hydrate shared memory repo + repair dangling memory symlink if needed
+  if [ -n "$mem_raw" ]; then
+    local mem_url="" mem_dir_name=""
+    mem_raw="${mem_raw%/}"
+    if is_safe_remote_url_shell "$mem_raw"; then
+      mem_url="$mem_raw"
+      mem_dir_name="${mem_url##*/}"
+      mem_dir_name="${mem_dir_name%.git}"
+    elif validate_owner_repo "$mem_raw"; then
+      mem_url="https://github.com/${mem_raw%.git}.git"
+      mem_dir_name="${mem_raw#*/}"
+      mem_dir_name="${mem_dir_name%.git}"
+    elif [ -n "$default_org" ] && validate_owner_repo "${default_org}/${mem_raw%.git}"; then
+      mem_dir_name="${mem_raw%.git}"
+      mem_url="https://github.com/${default_org}/${mem_dir_name}.git"
+    fi
+    case "$mem_dir_name" in
+      ""|"."|".."|-*|*/*) mem_url="" ;;
+    esac
+    if [ -n "$mem_url" ]; then
+      local mem_dir="${parent_dir}/${mem_dir_name}"
+      if [ -d "${mem_dir}/.git" ] || [ -f "${mem_dir}/.git" ]; then
+        configure_repo_git_creds "$mem_dir"
+        ensure_memory_symlink_shell "$egregore_dir" "$mem_dir_name"
+      elif [ ! -e "$mem_dir" ]; then
+        if run_step "Shared memory" "cloned" clone_repo_quiet_cmd "$mem_url" "$mem_dir"; then
+          configure_repo_git_creds "$mem_dir"
+          ensure_memory_symlink_shell "$egregore_dir" "$mem_dir_name"
+        else
+          record_failure "Shared memory" "egregore hydrate"
+        fi
+      fi
+    fi
+  fi
+
+  # 2. Hydrate declared managed project repos
+  local raw_name raw_owner raw_repo raw_url
+  while IFS='|' read -r raw_name raw_owner raw_repo raw_url; do
+    local owner="$raw_owner" repo="$raw_repo" dir_name="" url="$raw_url"
+    if [ -n "$url" ]; then
+      url="${url%/}"
+      is_safe_remote_url_shell "$url" || continue
+      local base_part="${url##*/}"
+      base_part="${base_part%.git}"
+      [ -n "$repo" ] || repo="$base_part"
+      dir_name="${raw_name:-$repo}"
+    else
+      local src="${raw_name:-$repo}"
+      [ -n "$src" ] || continue
+      if [[ "$src" == */* ]]; then
+        local parsed_owner="${src%%/*}"
+        if [ -n "$owner" ] && [ "$(to_lower "$owner")" != "$(to_lower "$parsed_owner")" ]; then
+          continue
+        fi
+        [ -n "$owner" ] || owner="$parsed_owner"
+        repo="${src#*/}"
+        repo="${repo%.git}"
+        dir_name="$repo"
+      else
+        [ -n "$owner" ] || owner="$default_org"
+        [ -n "$repo" ] || repo="${src%.git}"
+        dir_name="${raw_name:-$repo}"
+        dir_name="${dir_name%.git}"
+      fi
+      validate_owner_repo "${owner}/${repo}" || continue
+      url="https://github.com/${owner}/${repo}.git"
+    fi
+
+    case "$dir_name" in
+      ""|"."|".."|-*|*/*) continue ;;
+    esac
+
+    local repo_dir="${parent_dir}/${dir_name}"
+    if [ -d "${repo_dir}/.git" ] || [ -f "${repo_dir}/.git" ]; then
+      configure_repo_git_creds "$repo_dir"
+    elif [ -e "$repo_dir" ]; then
+      row_warn "Project: ${dir_name}" "folder exists but is not a git repo — skipped"
+    else
+      if run_step "Project: ${dir_name}" "cloned" clone_repo_quiet_cmd "$url" "$repo_dir"; then
+        configure_repo_git_creds "$repo_dir"
+      else
+        record_failure "Project: ${dir_name}" "egregore hydrate"
+      fi
+    fi
+  done < <(jq -r '.repos[]? | (if type == "string" then [., "", "", ""] else [(.name // ""), (.owner // ""), (.repo // ""), (.url // "")] end) | map(tostring | gsub("[|\r\n]"; "")) | join("|")' "${egregore_dir}/egregore.json" 2>/dev/null || true)
+}
+
+wire_workspace_harnesses() {
+  local target_dir="$1"
+  [ -f "${target_dir}/egregore.json" ] || return 0
+  if [ "$WANT_CODEX" = "1" ]; then
+    run_step "Codex harness" "wired" npx -y create-egregore@latest --add-harness codex --instance "$target_dir" || true
+  fi
+  if [ "$WANT_PI" = "1" ]; then
+    run_step "Pi harness" "wired" npx -y create-egregore@latest --add-harness pi --instance "$target_dir" || true
+  fi
+  if [ "$WANT_AGY" = "1" ] && command -v agy >/dev/null 2>&1 && [ -x "${target_dir}/bin/egregore-mcp.sh" ]; then
+    run_step "Antigravity MCP" "bound" agy mcp add egregore -- "${target_dir}/bin/egregore-mcp.sh" --root "$target_dir" --harness antigravity || true
+  fi
+}
+
+link_single_org() {
+  local owner_repo="$1" slug_hint="${2:-}"
+  if ! validate_owner_repo "$owner_repo"; then
+    row_err "Invalid org repo" "$owner_repo"
+    record_failure "Link: ${owner_repo}" "use <owner>/<repo>"
+    return 1
+  fi
+  local owner="${owner_repo%%/*}"
+  local repo_name="${owner_repo#*/}"
+
+  if [ -z "$slug_hint" ] && command -v gh >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && gh auth token >/dev/null 2>&1; then
+    slug_hint="$(gh api "repos/${owner_repo}/contents/egregore.json" --jq '.content' 2>/dev/null | tr -d '\n' | decode_base64 | jq -r '.slug // empty' 2>/dev/null || true)"
+  fi
+
+  local target_dir parent_dir
+  target_dir="$(resolve_org_workspace_shell "$owner" "$repo_name" "$slug_hint")"
+  parent_dir="$(dirname "$target_dir")"
+  mkdir -p "$parent_dir"
+
+  if [ -f "${target_dir}/egregore.json" ] && [ -f "${target_dir}/.egregore-state.json" ]; then
+    row_ok "$owner_repo" "linked at ${target_dir/#$HOME/~}"
+  else
+    row_info "Joining ${owner_repo}" "into ${parent_dir/#$HOME/~}/"
+    echo
+    if [ -r /dev/tty ]; then
+      (cd "$parent_dir" && npx -y create-egregore@latest join "$owner_repo" --no-autolaunch --no-screens < /dev/tty) || record_failure "Join: ${owner_repo}" "npx -y create-egregore@latest join ${owner_repo}"
+    else
+      (cd "$parent_dir" && npx -y create-egregore@latest join "$owner_repo" --no-autolaunch --no-screens) || record_failure "Join: ${owner_repo}" "npx -y create-egregore@latest join ${owner_repo}"
+    fi
+    # Re-resolve in case create-egregore redirected into an alternate folder name
+    if [ ! -f "${target_dir}/egregore.json" ]; then
+      target_dir="$(resolve_org_workspace_shell "$owner" "$repo_name" "$slug_hint")"
+      parent_dir="$(dirname "$target_dir")"
+    fi
+  fi
+
+  if [ -f "${target_dir}/egregore.json" ]; then
+    hydrate_managed_repos_shell "$target_dir"
+    configure_workspace_git_creds "$target_dir"
+    wire_workspace_harnesses "$target_dir"
+    LINKED_PATHS+=("${parent_dir/#$HOME/~}")
+  fi
+}
+
+discover_and_link_all_orgs() {
+  if ! command -v gh >/dev/null 2>&1 || ! gh auth token >/dev/null 2>&1; then
+    row_warn "Discovery" "sign into GitHub first (gh auth login), then run egregore link"
+    return 0
+  fi
+  if ! command -v jq >/dev/null 2>&1; then
+    row_warn "Discovery" "jq is required for GitHub scanning — install jq and run egregore link"
+    return 0
+  fi
+
+  local found_repos=() found_names=() found_slugs=()
+  local full_name
+  row_info "Scanning GitHub" "finding all Egregores you belong to…"
+  while IFS= read -r full_name; do
+    [ -n "$full_name" ] || continue
+    local cfg_json=""
+    cfg_json="$(gh api "repos/${full_name}/contents/egregore.json" --jq '.content' 2>/dev/null | tr -d '\n' | decode_base64 || true)"
+    [ -n "$cfg_json" ] || continue
+    local org_name slug mem_repo schema_ver
+    org_name="$(jq -r '.org_name // empty' <<< "$cfg_json" 2>/dev/null || true)"
+    slug="$(jq -r '.slug // empty' <<< "$cfg_json" 2>/dev/null || true)"
+    mem_repo="$(jq -r '.memory_repo // empty' <<< "$cfg_json" 2>/dev/null || true)"
+    schema_ver="$(jq -r '.schema_version // empty' <<< "$cfg_json" 2>/dev/null || true)"
+    if [ -n "$org_name" ] || [ -n "$slug" ] || [ -n "$mem_repo" ] || [ -n "$schema_ver" ]; then
+      found_repos+=("$full_name")
+      found_names+=("${org_name:-$full_name}")
+      found_slugs+=("$slug")
+    fi
+  done < <(gh api --paginate "/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member" 2>/dev/null \
+    | jq -s 'add // [] | map(select(.archived == false and ((.name | test("-memory$"; "i")) | not)))
+      | sort_by(
+          if (.name | ascii_downcase) == "egregore" then 0
+          elif (.name | test("^egregore-(site|videos|security|emissary)"; "i")) then 4
+          elif (.name | test("egregore"; "i")) then 1
+          elif (.name | ascii_downcase) == (.owner.login | ascii_downcase) then 2
+          else 3 end
+        )
+      | .[:40][] | .full_name' -r 2>/dev/null || true)
+
+  if [ "${#found_repos[@]}" -eq 0 ]; then
+    row_warn "Egregores found" "none detected on GitHub yet — use --org <owner/repo> or --new"
+    return 0
+  fi
+
+  row_ok "Egregores found" "${#found_repos[@]} workspace(s) on GitHub"
+  local idx=0
+  while [ "$idx" -lt "${#found_repos[@]}" ]; do
+    local r="${found_repos[$idx]}" n="${found_names[$idx]}" s="${found_slugs[$idx]}"
+    local link_this=0
+    if can_prompt && [ "${#found_repos[@]}" -gt 1 ]; then
+      if prompt_yn "Link ${n} (${r}) and all its projects?" "y"; then
+        link_this=1
+      fi
+    else
+      link_this=1
+    fi
+    if [ "$link_this" = "1" ]; then
+      link_single_org "$r" "$s"
+    else
+      row_info "$n" "skipped"
+    fi
+    idx=$((idx + 1))
+  done
+}
+
 hydrate_workspace() {
-  if [ -z "$ORG_REPO" ] && [ "$CREATE_NEW" = "0" ]; then
+  if [ -z "$ORG_REPO" ] && [ "$LINK_ALL" = "0" ] && [ "$CREATE_NEW" = "0" ]; then
     return 0
   fi
 
@@ -1303,34 +1712,10 @@ hydrate_workspace() {
 
   ensure_git_identity
 
-  if [ -n "$ORG_REPO" ]; then
-    local repo_name="${ORG_REPO#*/}"
-    local target_dir="${WORKSPACE_DIR}/${repo_name}"
-
-    if [ -f "${target_dir}/egregore.json" ]; then
-      row_ok "$ORG_REPO" "already cloned at ${target_dir}"
-    else
-      row_info "Joining ${ORG_REPO}" "into ${WORKSPACE_DIR}"
-      echo
-      if [ -r /dev/tty ]; then
-        (cd "$WORKSPACE_DIR" && npx -y create-egregore@latest join "$ORG_REPO" < /dev/tty)
-      else
-        (cd "$WORKSPACE_DIR" && npx -y create-egregore@latest join "$ORG_REPO")
-      fi
-    fi
-
-    if [ -f "${target_dir}/egregore.json" ]; then
-      configure_workspace_git_creds "$target_dir"
-      if [ "$WANT_CODEX" = "1" ]; then
-        run_step "Codex harness" "wired" npx -y create-egregore@latest --add-harness codex --instance "$target_dir" || true
-      fi
-      if [ "$WANT_PI" = "1" ]; then
-        run_step "Pi harness" "wired" npx -y create-egregore@latest --add-harness pi --instance "$target_dir" || true
-      fi
-      if [ "$WANT_AGY" = "1" ] && command -v agy >/dev/null 2>&1 && [ -x "${target_dir}/bin/egregore-mcp.sh" ]; then
-        run_step "Antigravity MCP" "bound" agy mcp add egregore -- "${target_dir}/bin/egregore-mcp.sh" --root "$target_dir" --harness antigravity || true
-      fi
-    fi
+  if [ "$LINK_ALL" = "1" ]; then
+    discover_and_link_all_orgs
+  elif [ -n "$ORG_REPO" ]; then
+    link_single_org "$ORG_REPO"
   elif [ "$CREATE_NEW" = "1" ]; then
     row_info "New Egregore" "launching setup in ${WORKSPACE_DIR}"
     echo
@@ -1440,11 +1825,13 @@ print_closing_card() {
     box_sep
   fi
 
-  if [ -n "$ORG_REPO" ]; then
-    local repo_name="${ORG_REPO#*/}"
-    local short_dir="${WORKSPACE_DIR/#$HOME/~}/${repo_name}"
-    box_row "WORKSPACE" "" "$C_BOLD"
-    box_row "→ ${short_dir}" "" "$C_CYAN"
+  if [ "${#LINKED_PATHS[@]}" -gt 0 ]; then
+    box_row "WORKSPACES" "${#LINKED_PATHS[@]} linked" "$C_BOLD" "$C_DIM"
+    local lp_idx=0
+    while [ "$lp_idx" -lt "${#LINKED_PATHS[@]}" ]; do
+      box_row "→ ${LINKED_PATHS[$lp_idx]}/" "" "$C_CYAN"
+      lp_idx=$((lp_idx + 1))
+    done
     box_sep
   fi
 
@@ -1475,10 +1862,10 @@ print_closing_card() {
   fi
   box_sep
 
-  if [ -n "$ORG_REPO" ] || [ "$CREATE_NEW" = "1" ]; then
+  if [ -n "$ORG_REPO" ] || [ "$LINK_ALL" = "1" ] || [ "$CREATE_NEW" = "1" ]; then
     box_row "→ Open a new terminal (or Rex) and run: egregore" "" "$C_CYAN"
   else
-    box_row "→ Next: cd ~/dev && npx -y create-egregore@latest" "" "$C_CYAN"
+    box_row "→ Next: egregore link  (or cd ~/dev && npx -y create-egregore@latest)" "" "$C_CYAN"
   fi
   box_bot
   printf '  %sFull install log: %s%s\n\n' "$C_DIM" "$LOG_FILE" "$C_RESET"
@@ -1523,7 +1910,8 @@ if [ "$MODE_DRY_RUN" = "1" ]; then
   printf '    %s◦%s  Workspace dir:   %s\n' "$C_CYAN" "$C_RESET" "$WORKSPACE_DIR"
   row_info "Claude channel" "${CLAUDE_VIA}"
   row_info "Rex terminal" "$([ "$WITH_REX" = "1" ] && echo included || echo skipped)"
-  [ -n "$ORG_REPO" ] && row_info "Org hydration" "${ORG_REPO}"
+  [ -n "$ORG_REPO" ] && row_info "Org hydration" "${ORG_REPO} → ${WORKSPACE_DIR}/<slug>/"
+  [ "$LINK_ALL" = "1" ] && row_info "Multi-org link" "auto-discover all your Egregores → ${WORKSPACE_DIR}/<slug>/"
   [ "$CREATE_NEW" = "1" ] && row_info "New Egregore" "npx -y create-egregore@latest --open"
   echo
   row_info "Brewfile" "declarative package set"
